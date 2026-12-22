@@ -12,7 +12,7 @@ from google.genai import types
 
 from backend.models import KPChart
 from backend.constants import PLANET_SYMBOLS, SIGN_SYMBOLS
-from backend.kp_calculator import find_current_dasha, calculate_kp_significators
+from backend.kp_calculator import find_current_dasha, calculate_kp_significators, calculate_current_transits
 from backend.western import calculate_planet_to_cusp_aspects
 
 
@@ -332,6 +332,33 @@ Antardasha (Sub-Periods — current & upcoming):
     else:
         cusp_aspect_section = "=== PLANET-TO-HOUSE CUSP ASPECTS ===\n  None within 3.5° orb."
 
+    # ── Section 8: Current Planetary Transits (Gochar) ──
+    transits = calculate_current_transits(chart)
+    t_rows = []
+    for tp in transits["planets"]:
+        retro = " (R)" if tp.is_retrograde else ""
+        mh = transits["moon_houses"].get(tp.name, "—")
+        t_rows.append(
+            f"  {tp.name:9s} | Natal H{tp.house:02d} | Moon H{mh!s:>2s} | {tp.sign:12s} {tp.dms:12s} | "
+            f"Nak: {tp.nakshatra:20s} | SL: {tp.star_lord:8s} | Sub: {tp.sub_lord:8s}{retro}"
+        )
+    t_asp_lines = [
+        f"  • Transit {a['transit_planet']} ({a['transit_sign']} {a['transit_dms']}) "
+        f"{a['aspect_symbol']} {a['aspect_name']} -> Natal {a['natal_planet']} (H{a['natal_house']:02d} {a['natal_dms']}) [orb: {a['orb']}°]"
+        for a in transits["natal_aspects"][:10]
+    ]
+    t_cusp_lines = [
+        f"  • Transit {a['transit_planet']} ({a['transit_sign']} {a['transit_dms']}) "
+        f"{a['aspect_symbol']} {a['aspect_name']} -> Natal House {a['house']:02d} Cusp ({a['cusp_dms']}, Sub: {a['cusp_sub_lord']}) [orb: {a['orb']}°]"
+        for a in transits["cusp_aspects"][:8]
+    ]
+    transits_section = (
+        f"=== CURRENT PLANETARY TRANSITS / GOCHAR ({transits['timestamp_utc']}) ===\n"
+        + "\n".join(t_rows)
+        + ("\n\nTight Transit → Natal Planet Aspects (≤ 3.5°):\n" + "\n".join(t_asp_lines) if t_asp_lines else "")
+        + ("\n\nTight Transit → Natal House Cusp Aspects (≤ 3.0°):\n" + "\n".join(t_cusp_lines) if t_cusp_lines else "")
+    )
+
     # ── Prediction instructions ──
     prediction_instructions = {
         "full": """
@@ -471,6 +498,8 @@ KP BIRTH CHART DATA
 {signif_section}
 
 {cusp_aspect_section}
+
+{transits_section}
 {cot_prompt_block}
 
 Important rules:

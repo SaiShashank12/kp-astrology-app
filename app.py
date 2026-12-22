@@ -21,7 +21,10 @@ import matplotlib
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 
-from backend.kp_calculator import calculate_kp_chart, find_current_dasha, calculate_kp_significators
+from backend.kp_calculator import (
+    calculate_kp_chart, find_current_dasha,
+    calculate_kp_significators, calculate_current_transits,
+)
 # KP Astrology App - Refreshed
 from backend.chart_renderer import render_chart, render_north_indian_chart, render_jyotichart_north
 from backend.western import calculate_aspects, build_aspect_matrix, calculate_planet_to_cusp_aspects
@@ -169,8 +172,9 @@ with st.sidebar:
     show_western = st.checkbox("Planetary Aspects",               value=True)
     show_planets = st.checkbox("Planetary Table",                 value=True)
     show_cusps   = st.checkbox("House Cusps",                     value=True)
-    show_signif  = st.checkbox("KP Significators (A, B, C, D)",   value=True)
-    show_dasha   = st.checkbox("Dasha Timeline",                  value=True)
+    show_signif   = st.checkbox("KP Significators (A, B, C, D)",   value=True)
+    show_dasha    = st.checkbox("Dasha Timeline",                  value=True)
+    show_transits = st.checkbox("Current Transits (Gochar)",       value=True)
 
     st.markdown("---")
     generate_btn = st.button("✨ Generate Chart", type="primary", use_container_width=True)
@@ -281,13 +285,14 @@ else:
     # ─────────────────────────────────────────
     # TABS
     # ─────────────────────────────────────────
-    tab_chart, tab_western, tab_planets, tab_cusps, tab_signif, tab_dasha, tab_ai = st.tabs([
+    tab_chart, tab_western, tab_planets, tab_cusps, tab_signif, tab_dasha, tab_transits, tab_ai = st.tabs([
         "🎯 Birth Charts",
         "📐 Aspects",
         "🪐 Planets",
         "🏠 House Cusps",
         "👑 KP Significators",
         "🌀 Dashas",
+        "🌠 Transits",
         "🤖 AI Predictions",
     ])
 
@@ -630,7 +635,134 @@ else:
                         })
                 st.dataframe(pd.DataFrame(prat_rows), use_container_width=True, hide_index=True)
 
-    # ── TAB 5: AI Predictions ─────────────────
+    # ── TAB 6: Current Transits (Gochar) ───────
+    with tab_transits:
+        if show_transits:
+            st.markdown("### 🌠 Current Planetary Transits (Gochar)")
+            col_tmode, col_tdate, col_touter = st.columns([1.2, 1.2, 1])
+            with col_tmode:
+                transit_mode = st.radio(
+                    "Transit Time:",
+                    ["🟢 Live (Now UTC)", "📅 Pick Date"],
+                    horizontal=True,
+                    key="transit_mode",
+                )
+            with col_tdate:
+                if transit_mode == "📅 Pick Date":
+                    chosen_date = st.date_input(
+                        "Transit Date (12:00 UTC):",
+                        value=datetime.date.today(),
+                        key="transit_custom_date",
+                    )
+                    target_dt = datetime.datetime(
+                        chosen_date.year, chosen_date.month, chosen_date.day,
+                        12, 0, tzinfo=datetime.timezone.utc,
+                    )
+                else:
+                    target_dt = None
+                    st.caption("Showing live sidereal positions (KP Ayanamsa).")
+            with col_touter:
+                include_outer_t = st.checkbox(
+                    "Include Uranus / Neptune / Pluto",
+                    value=False,
+                    key="transit_include_outers",
+                )
+
+            transits = calculate_current_transits(chart, target_dt_utc=target_dt)
+            st.caption(
+                f"🕒 **{transits['timestamp_utc']}**  ·  "
+                f"KP Ayanamsa: `{transits['ayanamsa']:.4f}°`  ·  "
+                f"Mapped to **{chart.name}**'s natal Placidus cusps & Moon sign"
+            )
+
+            # Major slow-planet highlight cards
+            slow_names = ["Jupiter", "Saturn", "Rahu", "Ketu"]
+            t_by_name = {tp.name: tp for tp in transits["planets"]}
+            scols = st.columns(4)
+            for scol, sname in zip(scols, slow_names):
+                tp = t_by_name.get(sname)
+                if tp:
+                    r_tag = " ℞" if tp.is_retrograde else ""
+                    mh = transits["moon_houses"].get(sname, "—")
+                    scol.markdown(
+                        f"""
+                        <div class="metric-box">
+                            <div class="metric-label">{PLANET_SYMBOLS.get(sname,'')} {sname}{r_tag}</div>
+                            <div class="metric-value">{SIGN_SYMBOLS.get(tp.sign,'')} {tp.sign}</div>
+                            <div class="metric-label" style="margin-top:0.2rem;">Natal H{tp.house} · Moon H{mh}</div>
+                        </div>
+                        """,
+                        unsafe_allow_html=True,
+                    )
+
+            st.markdown("")
+            sub_tpos, sub_tnatal, sub_tcusp = st.tabs([
+                "🪐 Transit Positions",
+                "📐 Transit → Natal Planets",
+                "🏠 Transit → Natal Cusps",
+            ])
+
+            with sub_tpos:
+                display_list = list(transits["planets"]) + (
+                    list(transits["outer_planets"]) if include_outer_t else []
+                )
+                t_rows = []
+                for tp in display_list:
+                    mh = transits["moon_houses"].get(tp.name, "—")
+                    t_rows.append({
+                        "Planet": f"{PLANET_SYMBOLS.get(tp.name,'')} {tp.name}{tp.retro_marker}",
+                        "Sign": f"{SIGN_SYMBOLS.get(tp.sign,'')} {tp.sign}",
+                        "Degree": tp.dms,
+                        "Natal House": f"House {tp.house}",
+                        "From Moon": f"H{mh}",
+                        "Nakshatra": tp.nakshatra,
+                        "Star Lord": tp.star_lord,
+                        "Sub Lord": tp.sub_lord,
+                        "Speed (°/d)": f"{tp.speed:+.3f}",
+                    })
+                st.dataframe(pd.DataFrame(t_rows), use_container_width=True, hide_index=True)
+
+            with sub_tnatal:
+                t_natal = transits["natal_aspects"]
+                if t_natal:
+                    an_rows = []
+                    for a in t_natal:
+                        r_tag = " ℞" if a["transit_retro"] else ""
+                        an_rows.append({
+                            "Transit Planet": f"{PLANET_SYMBOLS.get(a['transit_planet'],'')} {a['transit_planet']}{r_tag}",
+                            "Transit Pos": f"{SIGN_SYMBOLS.get(a['transit_sign'],'')} {a['transit_sign']} {a['transit_dms']}",
+                            "Aspect": f"{a['aspect_symbol']} {a['aspect_name']}",
+                            "Natal Planet": f"{PLANET_SYMBOLS.get(a['natal_planet'],'')} {a['natal_planet']} (H{a['natal_house']})",
+                            "Natal Pos": f"{SIGN_SYMBOLS.get(a['natal_sign'],'')} {a['natal_sign']} {a['natal_dms']}",
+                            "Orb": f"{a['orb']:.2f}°",
+                            "Nature": a["nature"],
+                        })
+                    st.dataframe(pd.DataFrame(an_rows), use_container_width=True, hide_index=True)
+                else:
+                    st.info("No major transit-to-natal aspects within 3.5° orb on this date.")
+
+            with sub_tcusp:
+                t_cusps = transits["cusp_aspects"]
+                if t_cusps:
+                    ac_rows = []
+                    for a in t_cusps:
+                        r_tag = " ℞" if a["transit_retro"] else ""
+                        ac_rows.append({
+                            "Transit Planet": f"{PLANET_SYMBOLS.get(a['transit_planet'],'')} {a['transit_planet']}{r_tag}",
+                            "Transit Pos": f"{SIGN_SYMBOLS.get(a['transit_sign'],'')} {a['transit_sign']} {a['transit_dms']}",
+                            "Aspect": f"{a['aspect_symbol']} {a['aspect_name']}",
+                            "Natal Cusp": f"House {a['house']} ({a['cusp_sign']} {a['cusp_dms']})",
+                            "Cusp Sub Lord": a["cusp_sub_lord"],
+                            "Orb": f"{a['orb']:.2f}°",
+                            "Nature": a["nature"],
+                        })
+                    st.dataframe(pd.DataFrame(ac_rows), use_container_width=True, hide_index=True)
+                else:
+                    st.info("No major transit-to-cusp aspects within 3.0° orb on this date.")
+        else:
+            st.info("Enable **Current Transits (Gochar)** in the sidebar to view live transits.")
+
+    # ── TAB 7: AI Predictions ─────────────────
     with tab_ai:
         from backend.llm_predictor import (
             stream_prediction, get_question_answer,

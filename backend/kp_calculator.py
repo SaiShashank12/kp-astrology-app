@@ -22,7 +22,7 @@ import pytz
 from timezonefinder import TimezoneFinder
 
 from backend.constants import (
-    PLANETS, SIGN_LORDS, NAKSHATRAS,
+    PLANETS, SIGNS, SIGN_LORDS, NAKSHATRAS, WESTERN_ASPECTS,
     VIMSHOTTARI_ORDER, VIMSHOTTARI_YEARS, VIMSHOTTARI_TOTAL,
     get_sign, get_degree_in_sign, get_nakshatra_info, get_sub_lord
 )
@@ -496,4 +496,182 @@ def calculate_kp_significators(chart: KPChart) -> Dict[str, Any]:
     return {
         "house_significators": house_signif,
         "planet_significators": planet_signif,
+    }
+
+
+def _angular_separation(lon1: float, lon2: float) -> float:
+    """Shortest angular distance (0–180°) between two ecliptic longitudes."""
+    diff = abs((lon1 % 360.0) - (lon2 % 360.0))
+    return min(diff, 360.0 - diff)
+
+
+def calculate_current_transits(
+    chart: KPChart,
+    target_dt_utc: Optional[datetime.datetime] = None,
+    planet_orb: float = 3.5,
+    cusp_orb: float = 3.0,
+) -> Dict[str, Any]:
+    """
+    Calculate current sidereal planetary transits (Gochar) under KP Ayanamsa,
+    mapped onto the native's Placidus houses, Moon sign (Chandra Lagna),
+    and tight Western aspects to natal planets and house cusps.
+    """
+    if target_dt_utc is None:
+        dt_utc = datetime.datetime.now(datetime.timezone.utc)
+    elif target_dt_utc.tzinfo is None:
+        dt_utc = target_dt_utc.replace(tzinfo=datetime.timezone.utc)
+    else:
+        dt_utc = target_dt_utc.astimezone(datetime.timezone.utc)
+
+    ut_hours = dt_utc.hour + dt_utc.minute / 60.0 + dt_utc.second / 3600.0
+    jd = swe.julday(dt_utc.year, dt_utc.month, dt_utc.day, ut_hours)
+
+    swe.set_sid_mode(KP_AYANAMSA_MODE)
+    ayanamsa = swe.get_ayanamsa(jd)
+
+    cusp_lons = [c.longitude for c in sorted(chart.cusps, key=lambda c: c.house)]
+    flags = swe.FLG_SWIEPH | swe.FLG_SIDEREAL | swe.FLG_SPEED
+
+    transit_planets: List[PlanetInfo] = []
+    planet_lons: Dict[str, float] = {}
+    planet_speeds_rahu: float = 0.0
+
+    for pname in PLANETS:
+        if pname == "Ketu":
+            rahu_lon = planet_lons.get("Rahu")
+            if rahu_lon is None:
+                continue
+            plon = (rahu_lon + 180.0) % 360.0
+            is_retro = True
+            speed = planet_speeds_rahu
+        else:
+            swe_id = SWE_PLANETS[pname]
+            result, _ = swe.calc_ut(jd, swe_id, flags)
+            plon = result[0] % 360.0
+            speed = result[3]
+            is_retro = speed < 0
+            if pname == "Rahu":
+                planet_speeds_rahu = speed
+
+        planet_lons[pname] = plon
+        sign = get_sign(plon)
+        nak_info = get_nakshatra_info(plon)
+        house = get_house_for_longitude(plon, cusp_lons) if len(cusp_lons) == 12 else 1
+
+        transit_planets.append(PlanetInfo(
+            name=pname,
+            longitude=plon,
+            sign=sign,
+            sign_lord=SIGN_LORDS[sign],
+            degree_in_sign=get_degree_in_sign(plon),
+            nakshatra=nak_info["nakshatra"],
+            star_lord=nak_info["star_lord"],
+            sub_lord=get_sub_lord(plon),
+            house=house,
+            is_retrograde=is_retro,
+            speed=speed,
+        ))
+
+    outer_swe = {
+        "Uranus":  swe.URANUS,
+        "Neptune": swe.NEPTUNE,
+        "Pluto":   swe.PLUTO,
+    }
+    transit_outers: List[PlanetInfo] = []
+    for op_name, op_id in outer_swe.items():
+        res, _ = swe.calc_ut(jd, op_id, flags)
+        op_lon = res[0] % 360.0
+        op_speed = res[3]
+        op_sign = get_sign(op_lon)
+        op_nak = get_nakshatra_info(op_lon)
+        op_house = get_house_for_longitude(op_lon, cusp_lons) if len(cusp_lons) == 12 else 1
+        transit_outers.append(PlanetInfo(
+            name=op_name,
+            longitude=op_lon,
+            sign=op_sign,
+            sign_lord=SIGN_LORDS[op_sign],
+            degree_in_sign=get_degree_in_sign(op_lon),
+            nakshatra=op_nak["nakshatra"],
+            star_lord=op_nak["star_lord"],
+            sub_lord=get_sub_lord(op_lon),
+            house=op_house,
+            is_retrograde=op_speed < 0,
+            speed=op_speed,
+        ))
+
+    # Vedic Gochar house counted from natal Moon sign (1–12)
+    natal_moon = chart.get_planet("Moon")
+    moon_sign_idx = SIGNS.index(natal_moon.sign) if (natal_moon and natal_moon.sign in SIGNS) else None
+    moon_houses: Dict[str, int] = {}
+    if moon_sign_idx is not None:
+        for tp in transit_planets + transit_outers:
+            t_idx = SIGNS.index(tp.sign) if tp.sign in SIGNS else 0
+            moon_houses[tp.name] = ((t_idx - moon_sign_idx) % 12) + 1
+
+    # Transit-to-Natal Planet aspects (tight orbs)
+    natal_aspects: List[Dict[str, Any]] = []
+    natal_targets = list(chart.planets)
+    for tp in transit_planets + transit_outers:
+        for np in natal_targets:
+            sep = _angular_separation(tp.longitude, np.longitude)
+            for asp in WESTERN_ASPECTS:
+                orb = abs(sep - asp["angle"])
+                if orb <= planet_orb:
+                    natal_aspects.append({
+                        "transit_planet": tp.name,
+                        "transit_retro": tp.is_retrograde,
+                        "transit_sign": tp.sign,
+                        "transit_dms": tp.dms,
+                        "transit_house": tp.house,
+                        "natal_planet": np.name,
+                        "natal_sign": np.sign,
+                        "natal_dms": np.dms,
+                        "natal_house": np.house,
+                        "aspect_name": asp["name"],
+                        "aspect_symbol": asp["symbol"],
+                        "angle": round(sep, 2),
+                        "orb": round(orb, 2),
+                        "nature": asp["nature"],
+                        "color": asp["color"],
+                    })
+                    break
+    natal_aspects.sort(key=lambda a: a["orb"])
+
+    # Transit-to-Natal House Cusp aspects (tight orbs)
+    cusp_aspects: List[Dict[str, Any]] = []
+    for tp in transit_planets + transit_outers:
+        for c in chart.cusps:
+            sep = _angular_separation(tp.longitude, c.longitude)
+            for asp in WESTERN_ASPECTS:
+                orb = abs(sep - asp["angle"])
+                if orb <= cusp_orb:
+                    cusp_aspects.append({
+                        "transit_planet": tp.name,
+                        "transit_retro": tp.is_retrograde,
+                        "transit_sign": tp.sign,
+                        "transit_dms": tp.dms,
+                        "house": c.house,
+                        "cusp_sign": c.sign,
+                        "cusp_dms": c.dms,
+                        "cusp_sub_lord": c.sub_lord,
+                        "aspect_name": asp["name"],
+                        "aspect_symbol": asp["symbol"],
+                        "angle": round(sep, 2),
+                        "orb": round(orb, 2),
+                        "nature": asp["nature"],
+                        "color": asp["color"],
+                    })
+                    break
+    cusp_aspects.sort(key=lambda a: a["orb"])
+
+    return {
+        "timestamp_utc": dt_utc.strftime("%d-%m-%Y %H:%M UTC"),
+        "date_iso": dt_utc.date().isoformat(),
+        "julian_day": jd,
+        "ayanamsa": ayanamsa,
+        "planets": transit_planets,
+        "outer_planets": transit_outers,
+        "moon_houses": moon_houses,
+        "natal_aspects": natal_aspects,
+        "cusp_aspects": cusp_aspects,
     }
