@@ -1,0 +1,14 @@
+pyswisseph>=2.10.3.2
+streamlit>=1.35.0
+matplotlib>=3.8.0
+pandas>=2.0.0
+geopy>=2.4.1
+timezonefinder>=6.5.0
+pytz>=2024.2
+numpy>=1.26.0
+requests>=2.33.0
+certifi>=2024.0.0
+urllib3>=2.0.0
+google-genai>=1.0.0
+jyotichart>=6.0.1
+kerykeion>=5.12.9
