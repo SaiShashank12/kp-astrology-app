@@ -12,7 +12,10 @@ from google.genai import types
 
 from backend.models import KPChart
 from backend.constants import PLANET_SYMBOLS, SIGN_SYMBOLS
-from backend.kp_calculator import find_current_dasha, calculate_kp_significators, calculate_current_transits
+from backend.kp_calculator import (
+    find_current_dasha, calculate_kp_significators,
+    calculate_current_transits, calculate_transit_significators,
+)
 from backend.western import calculate_planet_to_cusp_aspects
 
 
@@ -332,8 +335,9 @@ Antardasha (Sub-Periods — current & upcoming):
     else:
         cusp_aspect_section = "=== PLANET-TO-HOUSE CUSP ASPECTS ===\n  None within 3.5° orb."
 
-    # ── Section 8: Current Planetary Transits (Gochar) ──
+    # ── Section 8: Current Planetary Transits (Gochar) & Transit Significators ──
     transits = calculate_current_transits(chart)
+    t_signif = calculate_transit_significators(chart, transits)
     t_rows = []
     for tp in transits["planets"]:
         retro = " (R)" if tp.is_retrograde else ""
@@ -342,6 +346,20 @@ Antardasha (Sub-Periods — current & upcoming):
             f"  {tp.name:9s} | Natal H{tp.house:02d} | Moon H{mh!s:>2s} | {tp.sign:12s} {tp.dms:12s} | "
             f"Nak: {tp.nakshatra:20s} | SL: {tp.star_lord:8s} | Sub: {tp.sub_lord:8s}{retro}"
         )
+    ts_lines = []
+    for row in t_signif["by_planet"]:
+        sl_h = ",".join(f"H{h}" for h in row["star_lord_houses"]) or "—"
+        sub_h = ",".join(f"H{h}" for h in row["sub_lord_houses"]) or "—"
+        sgn_h = ",".join(f"H{h}" for h in row["sign_lord_houses"]) or "—"
+        match_h = ",".join(f"H{h}" for h in row["dasha_match_houses"]) or "—"
+        ts_lines.append(
+            f"  {row['planet']:9s} (in H{row['natal_house']:02d}) | "
+            f"SignLord {row['sign_lord']}: [{sgn_h}] | "
+            f"StarLord {row['star_lord']}: [{sl_h}] | "
+            f"SubLord {row['sub_lord']}: [{sub_h}] | "
+            f"DashaMatch: [{match_h}] {row['agreement']}"
+        )
+    dtriad = t_signif["dasha_triad"]
     t_asp_lines = [
         f"  • Transit {a['transit_planet']} ({a['transit_sign']} {a['transit_dms']}) "
         f"{a['aspect_symbol']} {a['aspect_name']} -> Natal {a['natal_planet']} (H{a['natal_house']:02d} {a['natal_dms']}) [orb: {a['orb']}°]"
@@ -355,6 +373,10 @@ Antardasha (Sub-Periods — current & upcoming):
     transits_section = (
         f"=== CURRENT PLANETARY TRANSITS / GOCHAR ({transits['timestamp_utc']}) ===\n"
         + "\n".join(t_rows)
+        + "\n\n=== KP TRANSIT SIGNIFICATORS (Transit Sign/Star/Sub Lords -> Natal Houses) ===\n"
+        + f"(Rule: Dasha [{dtriad['maha']}/{dtriad['antar']}/{dtriad['prat']}] shared core houses (2+ lords): {dtriad['core_houses']}; "
+        + f"3/3 peak houses: {dtriad['peak_houses']}. Events manifest when Transit Star Lord delivers & Transit Sub Lord confirms these converged houses.)\n"
+        + "\n".join(ts_lines)
         + ("\n\nTight Transit → Natal Planet Aspects (≤ 3.5°):\n" + "\n".join(t_asp_lines) if t_asp_lines else "")
         + ("\n\nTight Transit → Natal House Cusp Aspects (≤ 3.0°):\n" + "\n".join(t_cusp_lines) if t_cusp_lines else "")
     )

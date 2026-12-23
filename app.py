@@ -24,6 +24,7 @@ import matplotlib.pyplot as plt
 from backend.kp_calculator import (
     calculate_kp_chart, find_current_dasha,
     calculate_kp_significators, calculate_current_transits,
+    calculate_transit_significators,
 )
 # KP Astrology App - Refreshed
 from backend.chart_renderer import render_chart, render_north_indian_chart, render_jyotichart_north
@@ -696,8 +697,9 @@ else:
                     )
 
             st.markdown("")
-            sub_tpos, sub_tnatal, sub_tcusp = st.tabs([
+            sub_tpos, sub_tsignif, sub_tnatal, sub_tcusp = st.tabs([
                 "🪐 Transit Positions",
+                "👑 Transit Significators",
                 "📐 Transit → Natal Planets",
                 "🏠 Transit → Natal Cusps",
             ])
@@ -721,6 +723,79 @@ else:
                         "Speed (°/d)": f"{tp.speed:+.3f}",
                     })
                 st.dataframe(pd.DataFrame(t_rows), use_container_width=True, hide_index=True)
+
+            with sub_tsignif:
+                t_sig = calculate_transit_significators(chart, transits)
+                dt = t_sig["dasha_triad"]
+                st.markdown(
+                    f"""
+                    <div class="kp-card" style="padding:0.9rem 1.2rem; margin-bottom:0.8rem;">
+                        <div style="font-size:0.85rem; color:#C8B6FF; font-weight:bold;">
+                            ⚡ KP Rule: Dasha Proposes · Transit Star Lord Delivers · Transit Sub Lord Confirms
+                        </div>
+                        <div style="font-size:0.82rem; color:#AAAACC; margin-top:0.3rem;">
+                            Active Dasha on <b>{transits['date_iso']}</b>:
+                            <b>Maha:</b> {dt['maha'] or '—'} ({', '.join(f'H{h}' for h in dt['maha_houses']) or '—'}) &nbsp;·&nbsp;
+                            <b>Antar:</b> {dt['antar'] or '—'} ({', '.join(f'H{h}' for h in dt['antar_houses']) or '—'}) &nbsp;·&nbsp;
+                            <b>Prat:</b> {dt['prat'] or '—'} ({', '.join(f'H{h}' for h in dt['prat_houses']) or '—'})
+                            <br><b>Shared Core (2+ lords):</b> {', '.join(f'H{h}' for h in dt['core_houses']) or '—'} &nbsp;·&nbsp;
+                            <b>Peak (All 3 lords):</b> {', '.join(f'H{h}' for h in dt['peak_houses']) or '—'}
+                        </div>
+                    </div>
+                    """,
+                    unsafe_allow_html=True,
+                )
+
+                ts_view = st.radio(
+                    "View Transit Significators By:",
+                    ["🪐 By Transit Planet", "🏠 By House (1–12)"],
+                    horizontal=True,
+                    key="transit_signif_view",
+                )
+
+                if ts_view == "🪐 By Transit Planet":
+                    p_sig_rows = []
+                    for row in t_sig["by_planet"]:
+                        r_tag = " ℞" if row["retro"] else ""
+                        sgn_h = ", ".join(f"H{h}" for h in row["sign_lord_houses"]) or "—"
+                        sl_h = ", ".join(f"H{h}" for h in row["star_lord_houses"]) or "—"
+                        sub_h = ", ".join(f"H{h}" for h in row["sub_lord_houses"]) or "—"
+                        own_h = ", ".join(f"H{h}" for h in row["own_natal_houses"]) or "—"
+                        m_h = ", ".join(f"H{h}" for h in row["dasha_match_houses"]) or "—"
+                        p_sig_rows.append({
+                            "Transit Planet": f"{PLANET_SYMBOLS.get(row['planet'],'')} {row['planet']}{r_tag}",
+                            "In Natal": f"H{row['natal_house']} ({SIGN_SYMBOLS.get(row['sign'],'')} {row['sign']})",
+                            "Sign Lord → Houses": f"{row['sign_lord']}: {sgn_h}",
+                            "Star Lord → Houses (Delivery)": f"{row['star_lord']}: {sl_h}",
+                            "Sub Lord → Houses (Confirm)": f"{row['sub_lord']}: {sub_h}",
+                            "Own Natal": own_h,
+                            "Dasha Overlap": m_h,
+                            "Agreement": row["agreement"],
+                        })
+                    st.dataframe(pd.DataFrame(p_sig_rows), use_container_width=True, hide_index=True)
+                else:
+                    h_sig_rows = []
+                    for h in range(1, 13):
+                        hd = t_sig["by_house"][h]
+                        c_obj = chart.get_cusp(h)
+                        h_sig_rows.append({
+                            "House": f"House {h}",
+                            "Cusp Sub Lord": c_obj.sub_lord if c_obj else "—",
+                            "Dasha Active": "🟢 Yes" if hd["dasha_active"] else "—",
+                            "Physical Transit": ", ".join(hd["occupying"]) or "—",
+                            "Via Star Lord (Strong)": ", ".join(hd["via_star_lord"]) or "—",
+                            "Via Sub Lord (Confirm)": ", ".join(hd["via_sub_lord"]) or "—",
+                            "Via Sign Lord": ", ".join(hd["via_sign_lord"]) or "—",
+                        })
+                    st.dataframe(pd.DataFrame(h_sig_rows), use_container_width=True, hide_index=True)
+
+                with st.expander("ℹ️ How to Read KP Transit Significators"):
+                    st.markdown("""
+- **Sign Lord → Houses:** Background environment the transiting planet moves through.
+- **Star Lord → Houses (Delivery):** The **strongest** KP transit trigger — shows which natal houses this planet delivers right now.
+- **Sub Lord → Houses (Confirm):** The **final gatekeeper** — confirms whether those house results actually manifest.
+- **Dasha Overlap (`🔥 Strong`):** Houses simultaneously signified by the active **Maha / Antar / Pratyantardasha** *and* the transiting planet's **Star Lord + Sub Lord** — prime timing windows for events.
+                    """)
 
             with sub_tnatal:
                 t_natal = transits["natal_aspects"]

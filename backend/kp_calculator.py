@@ -406,10 +406,11 @@ def _add_years(dt: datetime.date, years: float) -> datetime.date:
 
 
 def find_current_dasha(
-    dashas: List[DashaPeriod]
+    dashas: List[DashaPeriod],
+    ref_date: Optional[datetime.date] = None,
 ) -> Tuple[Optional[DashaPeriod], Optional[DashaPeriod], Optional[DashaPeriod]]:
-    """Return the current Mahadasha, Antardasha, and Pratyantardasha."""
-    today = datetime.date.today()
+    """Return the active Mahadasha, Antardasha, and Pratyantardasha for ref_date (defaults to today)."""
+    today = ref_date if ref_date is not None else datetime.date.today()
 
     current_maha = None
     current_antar = None
@@ -674,4 +675,145 @@ def calculate_current_transits(
         "moon_houses": moon_houses,
         "natal_aspects": natal_aspects,
         "cusp_aspects": cusp_aspects,
+    }
+
+
+def calculate_transit_significators(
+    chart: KPChart,
+    transits: Optional[Dict[str, Any]] = None,
+) -> Dict[str, Any]:
+    """
+    Compute KP Transit Significators (Gochar × Natal Significators × Active Dasha).
+
+    For each transiting planet (9 KP planets):
+      - Sign Lord  -> natal houses signified (backdrop / environment)
+      - Star Lord  -> natal houses signified (strongest delivery trigger)
+      - Sub Lord   -> natal houses signified (decisive confirmation / gatekeeper)
+      - Own Natal  -> natal houses the planet itself signifies
+      - Dasha Match -> overlap between Transit (Star/Sub Lord) houses and active
+                       Mahadasha / Antardasha / Pratyantardasha signified houses
+
+    Also builds an inverted House 1–12 activation matrix showing which transits
+    currently activate each house (Physical, via Star Lord, via Sub Lord, via Sign Lord).
+    """
+    if transits is None:
+        transits = calculate_current_transits(chart)
+
+    natal_sig = calculate_kp_significators(chart)["planet_significators"]
+
+    def _houses_of(lord_name: str) -> List[int]:
+        return list(natal_sig.get(lord_name, {}).get("houses_list", []))
+
+    # Active Dasha Triad (checked as of the transit date when available)
+    ref_date = None
+    if transits.get("date_iso"):
+        try:
+            ref_date = datetime.date.fromisoformat(transits["date_iso"])
+        except Exception:
+            ref_date = None
+    maha, antar, prat = find_current_dasha(chart.dashas, ref_date)
+
+    maha_lord = maha.planet if maha else ""
+    antar_lord = antar.planet.split(" / ")[1] if (antar and " / " in antar.planet) else ""
+    prat_lord = prat.planet.split(" / ")[2] if (prat and " / " in prat.planet) else ""
+
+    dasha_house_map: Dict[int, List[str]] = {h: [] for h in range(1, 13)}
+    for role, lord in [("Maha", maha_lord), ("Antar", antar_lord), ("Prat", prat_lord)]:
+        if not lord:
+            continue
+        for h in _houses_of(lord):
+            dasha_house_map[h].append(f"{role}:{lord}")
+
+    active_dasha_houses = sorted(h for h, lords in dasha_house_map.items() if lords)
+    # Houses promised by 2+ active Dasha lords (sharper KP convergence than union of all 3)
+    core_dasha_houses = sorted(h for h, lords in dasha_house_map.items() if len(lords) >= 2)
+    peak_dasha_houses = sorted(h for h, lords in dasha_house_map.items() if len(lords) >= 3)
+    match_target_set = set(core_dasha_houses) if core_dasha_houses else set(active_dasha_houses)
+    peak_set = set(peak_dasha_houses)
+
+    # Planet-wise transit significators
+    by_planet: List[Dict[str, Any]] = []
+    by_house: Dict[int, Dict[str, Any]] = {
+        h: {
+            "occupying": [],
+            "via_star_lord": [],
+            "via_sub_lord": [],
+            "via_sign_lord": [],
+            "dasha_active": h in match_target_set,
+            "dasha_lords": dasha_house_map[h],
+        }
+        for h in range(1, 13)
+    }
+
+    for tp in transits["planets"]:
+        sign_h = _houses_of(tp.sign_lord)
+        star_h = _houses_of(tp.star_lord)
+        sub_h = _houses_of(tp.sub_lord)
+        own_h = _houses_of(tp.name)
+
+        star_match = sorted(set(star_h) & match_target_set)
+        sub_match = sorted(set(sub_h) & match_target_set)
+        combined_match = sorted(set(star_match) | set(sub_match))
+        hits_peak = bool((set(star_h) & set(sub_h)) & peak_set)
+
+        if hits_peak:
+            agreement = "🔥 Peak (3/3 Star+Sub)"
+        elif star_match and sub_match:
+            agreement = "⭐ Strong (Star+Sub)"
+        elif star_match:
+            agreement = "⚡ Active (Star Lord)"
+        elif sub_match:
+            agreement = "✨ Confirmed (Sub Lord)"
+        else:
+            agreement = "—"
+
+        by_planet.append({
+            "planet": tp.name,
+            "retro": tp.is_retrograde,
+            "sign": tp.sign,
+            "dms": tp.dms,
+            "natal_house": tp.house,
+            "moon_house": transits["moon_houses"].get(tp.name),
+            "sign_lord": tp.sign_lord,
+            "sign_lord_houses": sign_h,
+            "star_lord": tp.star_lord,
+            "star_lord_houses": star_h,
+            "sub_lord": tp.sub_lord,
+            "sub_lord_houses": sub_h,
+            "own_natal_houses": own_h,
+            "all_houses": sorted(set([tp.house] + sign_h + star_h + sub_h)),
+            "star_dasha_match": star_match,
+            "sub_dasha_match": sub_match,
+            "dasha_match_houses": combined_match,
+            "agreement": agreement,
+        })
+
+        # Populate inverted house view
+        tag = f"{tp.name}{'℞' if tp.is_retrograde else ''}"
+        if 1 <= tp.house <= 12:
+            by_house[tp.house]["occupying"].append(tag)
+        for h in star_h:
+            if 1 <= h <= 12:
+                by_house[h]["via_star_lord"].append(f"{tp.name} (SL:{tp.star_lord})")
+        for h in sub_h:
+            if 1 <= h <= 12:
+                by_house[h]["via_sub_lord"].append(f"{tp.name} (Sub:{tp.sub_lord})")
+        for h in sign_h:
+            if 1 <= h <= 12:
+                by_house[h]["via_sign_lord"].append(f"{tp.name} (Sign:{tp.sign_lord})")
+
+    return {
+        "dasha_triad": {
+            "maha": maha_lord,
+            "antar": antar_lord,
+            "prat": prat_lord,
+            "maha_houses": _houses_of(maha_lord) if maha_lord else [],
+            "antar_houses": _houses_of(antar_lord) if antar_lord else [],
+            "prat_houses": _houses_of(prat_lord) if prat_lord else [],
+            "active_houses": active_dasha_houses,
+            "core_houses": core_dasha_houses,
+            "peak_houses": peak_dasha_houses,
+        },
+        "by_planet": by_planet,
+        "by_house": by_house,
     }
