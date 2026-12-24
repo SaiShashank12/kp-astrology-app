@@ -340,11 +340,27 @@ Antardasha (Sub-Periods — current & upcoming):
     transits = calculate_current_transits(chart)
     t_signif = calculate_transit_significators(chart, transits)
     transit_kundali = build_transit_in_natal_chart(chart, transits)
-    tk_planet_sig = calculate_kp_significators(transit_kundali)["planet_significators"]
+    tk_all_sig = calculate_kp_significators(transit_kundali)
+    tk_planet_sig = tk_all_sig["planet_significators"]
+    tk_house_sig = tk_all_sig["house_significators"]
     tk_sig_lines = []
     for tp in transit_kundali.planets:
         hg = ", ".join(f"H{h}({gr})" for h, gr in tk_planet_sig.get(tp.name, {}).get("houses_signified", [])) or "—"
-        tk_sig_lines.append(f"  {tp.name:9s} (Transit in Natal H{tp.house:02d}, SL:{tp.star_lord:7s}) -> {hg}")
+        tk_sig_lines.append(
+            f"  {tp.name:9s} (Transit in Natal H{tp.house:02d}, SL:{tp.star_lord:7s}, Sub:{tp.sub_lord:7s}) -> {hg}"
+        )
+    tk_house_lines = []
+    for h in range(1, 13):
+        info = tk_house_sig[h]
+        c_obj = chart.get_cusp(h)
+        sub_lbl = f"Sub:{c_obj.sub_lord}" if c_obj else ""
+        tk_house_lines.append(
+            f"  H{h:02d} ({sub_lbl:11s}) | "
+            f"A(Star of T.Occ): [{','.join(info['A']) or '—'}] | "
+            f"B(T.Occ): [{','.join(info['B']) or '—'}] | "
+            f"C(Star of Lord): [{','.join(info['C']) or '—'}] | "
+            f"D(Natal Lord): [{','.join(info['D']) or '—'}]"
+        )
     t_rows = []
     for tp in transits["planets"]:
         retro = " (R)" if tp.is_retrograde else ""
@@ -366,6 +382,15 @@ Antardasha (Sub-Periods — current & upcoming):
             f"SubLord {row['sub_lord']}: [{sub_h}] | "
             f"DashaMatch: [{match_h}] {row['agreement']}"
         )
+    ts_house_lines = []
+    for h in range(1, 13):
+        hd = t_signif["by_house"][h]
+        d_flag = "★DASHA" if hd["dasha_active"] else "      "
+        ts_house_lines.append(
+            f"  H{h:02d} {d_flag} | Occ: [{','.join(hd['occupying']) or '—'}] | "
+            f"Via SL: [{','.join(hd['via_star_lord']) or '—'}] | "
+            f"Via Sub: [{','.join(hd['via_sub_lord']) or '—'}]"
+        )
     dtriad = t_signif["dasha_triad"]
     t_asp_lines = [
         f"  • Transit {a['transit_planet']} ({a['transit_sign']} {a['transit_dms']}) "
@@ -383,10 +408,14 @@ Antardasha (Sub-Periods — current & upcoming):
         + "\n\n=== TRANSIT-IN-NATAL-CUSPS KUNDALI: 4-FOLD PLANETARY SIGNIFICATORS (A/B/C/D) ===\n"
         + "(Natal Lagna & Placidus cusps fixed; transiting planets placed inside natal houses.)\n"
         + "\n".join(tk_sig_lines)
+        + "\n\n=== TRANSIT-IN-NATAL-CUSPS KUNDALI: 4-FOLD HOUSE SIGNIFICATORS (H1–H12) ===\n"
+        + "\n".join(tk_house_lines)
         + "\n\n=== KP TRANSIT SIGNIFICATORS (Transit Sign/Star/Sub Lords -> Natal Houses) ===\n"
         + f"(Rule: Dasha [{dtriad['maha']}/{dtriad['antar']}/{dtriad['prat']}] shared core houses (2+ lords): {dtriad['core_houses']}; "
         + f"3/3 peak houses: {dtriad['peak_houses']}. Events manifest when Transit Star Lord delivers & Transit Sub Lord confirms these converged houses.)\n"
         + "\n".join(ts_lines)
+        + "\n\n=== HOUSE-BY-HOUSE TRANSIT ACTIVATION SUMMARY (H1–H12) ===\n"
+        + "\n".join(ts_house_lines)
         + ("\n\nTight Transit → Natal Planet Aspects (≤ 3.5°):\n" + "\n".join(t_asp_lines) if t_asp_lines else "")
         + ("\n\nTight Transit → Natal House Cusp Aspects (≤ 3.0°):\n" + "\n".join(t_cusp_lines) if t_cusp_lines else "")
     )
@@ -416,19 +445,20 @@ Please provide a COMPREHENSIVE KP Astrology reading covering ALL of the followin
    - Health vulnerabilities from 6th and 8th house sub lords
    - Areas requiring attention
 
-5. 🌀 CURRENT DASHA PREDICTIONS (most important!)
-   - Detailed interpretation of the current Mahadasha planet
-   - What the current Antardasha specifically activates
-   - Major events/themes likely in this period
+5. 🌀 CURRENT DASHA & TRANSIT SIGNIFICATORS (most important!)
+   - Detailed interpretation of the active Mahadasha / Antardasha / Pratyantardasha triad
+   - Cross-check **KP Transit Significators** (each transiting planet's Sign, Star, and Sub Lords mapped to natal houses)
+   - Analyze the **Transit-in-Natal-Cusps Kundali 4-fold significators (A, B, C, D)** — specifically slow transits (Jupiter, Saturn, Rahu, Ketu)
+   - Highlight houses where **Dasha × Transit** hit Core (2+ lords) or Peak (3/3 lords) agreement right now
 
 6. 🔮 NEAR-FUTURE OUTLOOK (next 1–2 years)
    - Key opportunities coming up based on upcoming antardashas
-   - Important transits and their effects
+   - Important transits, transit significators, and transit-to-cusp aspects
    - Auspicious periods for major decisions
 
 7. 🎯 SPECIFIC KP INSIGHTS
    - Any special yogas or combinations in this chart
-   - The most powerful planets for this native
+   - The most powerful natal and transiting significators for this native
    - Overall life prediction summary
 """,
         "personality": """
@@ -438,24 +468,28 @@ Give specific character traits, natural talents, and life purpose.
 """,
         "career": """
 Focus ONLY on CAREER and FINANCES.
-Deep dive into: 10th house cusp sub lord, 2nd house, 11th house, planets in 10th,
-the current dasha planet's career significations, and most favorable career paths.
-Give specific career field recommendations and financial outlook.
+Deep dive into: 10th house cusp sub lord, 2nd house, 6th house, 11th house, planets in 10th,
+the active dasha triad's career significations, AND current **Transit Significators** /
+**Transit-in-Natal-Cusps Kundali (A/B/C/D)** activating H2, H6, H10, H11 right now.
+Give specific career field recommendations, current timing triggers, and financial outlook.
 """,
         "love": """
 Focus ONLY on LOVE, RELATIONSHIPS, and MARRIAGE.
-Analyze: 7th house cusp sub lord, Venus, 5th house, current dasha implications for relationships.
-Provide insights on relationship patterns, ideal partner qualities, and marriage timing.
+Analyze: 7th house cusp sub lord, Venus, 2nd/5th/11th houses, active dasha implications, AND
+current **Transit Significators** / **Transit-in-Natal-Cusps Kundali (A/B/C/D)** activating H2, H5, H7, H11 right now.
+Provide insights on relationship patterns, ideal partner qualities, and marriage/relationship timing.
 """,
         "health": """
 Focus ONLY on HEALTH and VITALITY.
-Analyze: Lagna lord strength, 6th house, 8th house, Moon condition, Saturn position.
-Give specific health areas to watch and protective measures.
+Analyze: Lagna lord strength, 6th house, 8th house, 12th house, Moon condition, Saturn position, AND
+current **Transit Significators** / **Transit-in-Natal-Cusps Kundali (A/B/C/D)** activating H1, H6, H8, H12 right now.
+Give specific health areas to watch, current transit stress periods, and protective measures.
 """,
         "dasha": """
-Focus ONLY on the CURRENT DASHA PERIOD and what it means for this person RIGHT NOW.
-Give a month-by-month feel for what this period brings, what activates, what to watch for.
-Make it highly specific to the chart's planetary positions.
+Focus ONLY on the CURRENT DASHA PERIOD × TRANSIT SIGNIFICATORS and what it means for this person RIGHT NOW.
+Explicitly cite the active Mahadasha / Antardasha / Pratyantardasha triad, the Transit-in-Natal-Cusps Kundali
+4-fold significators (A, B, C, D), and every transiting planet whose Star Lord & Sub Lord converge with the
+Core (2+) or Peak (3/3) Dasha houses. Give a specific, grounded timing breakdown.
 """,
     }
 
@@ -485,10 +519,11 @@ so the native can see the exact astrological logic before your final conclusions
 - Which planets occupy the relevant houses?
 - Analyze their functional nature, nakshatras, and any key aspects affecting the cusps.
 
-### 🧠 Step 4: Vimshottari Dasha Timing & Activation
-- Examine the running Mahadasha ({maha.planet if maha else 'N/A'}) and Antardasha ({antar.planet.split(' / ')[1] if antar else 'N/A'}).
-- Determine if the current dasha lords are fruitful significators for this topic.
-- Identify upcoming antardashas that trigger significant shifts.
+### 🧠 Step 4: Vimshottari Dasha & Transit Significator Activation
+- Examine the running Mahadasha ({maha.planet if maha else 'N/A'}), Antardasha ({antar.planet.split(' / ')[1] if antar else 'N/A'}), and Pratyantardasha ({prat.planet.split(' / ')[2] if prat else 'N/A'}).
+- Cross-check **KP Transit Significators**: which transiting planets (especially Jupiter, Saturn, Rahu, Ketu, and fast triggers) have **Star Lords (delivery)** and **Sub Lords (confirmation)** signifying the same houses as the Dasha Core (2+ lords) or Peak (3/3 lords)?
+- Check the **Transit-in-Natal-Cusps Kundali 4-fold significators (A, B, C, D)** to verify which natal houses are actively triggered right now.
+- Identify upcoming antardashas and slow-transit shifts that trigger significant changes.
 
 ### 🧠 Step 5: KP Synthesis & Confidence
 - Synthesize Steps 1–4 into a definitive analytical deduction.
@@ -538,7 +573,9 @@ Important rules:
 - Provide an EXHAUSTIVE, deeply detailed, and comprehensive reading — DO NOT summarize, condense, or truncate your response.
 - There are NO character, word, or token limits; thoroughly elaborate on every single astrological factor, planetary placement, nakshatra, sub-lord, and dasha implication.
 - Reference specific planets, houses, nakshatras, and sub lords from the chart above
-- Use KP terminology throughout (sub lord, star lord, significator, cusp, dasha, antardasha)
+- Apply the full KP timing rule: **Natal promises → Dasha (Maha/Antar/Prat) proposes → Transit Star Lord delivers → Transit Sub Lord confirms**
+- Always cross-reference the **Transit-in-Natal-Cusps Kundali 4-fold significators (A/B/C/D)** and the **Dasha × Transit Core/Peak overlap** for present-day timing
+- Use KP terminology throughout (sub lord, star lord, significator, transit significator, cusp, dasha, antardasha, pratyantardasha, gochar)
 - Be confident and specific — this is a stakeholder demo of KP AI capabilities
 - Use emojis for readability
 - Format with clear headings and bullet points
@@ -623,8 +660,8 @@ Identify which houses and planets govern the theme of this question.
 ### 🧠 Step 2: Cusp Sub-Lord Promise
 Analyze what the relevant Cusp Sub-Lord(s) promise for this specific outcome.
 
-### 🧠 Step 3: Dasha Timing Activation
-Check how the running Mahadasha and Antardasha activate or influence this query.
+### 🧠 Step 3: Dasha & Transit Significator Activation
+Check how the running Mahadasha / Antardasha / Pratyantardasha triad AND the current **Transit Significators** (Transit Sign/Star/Sub Lords + **Transit-in-Natal-Cusps Kundali A/B/C/D** + Dasha Core/Peak overlap) activate or deny this query right now.
 
 ### 🧠 Step 4: Synthesis & Timeline
 Combine the factors into a clear astrological deduction.
@@ -646,8 +683,8 @@ Answer this question thoroughly, exhaustively, and completely using the KP chart
 {cot_qa_instructions}
 - Provide an unconstrained, deeply comprehensive answer — there are NO character or token limits
 - Reference the specific planets, houses, nakshatras, star lords, and sub lords relevant to the question
-- Analyse the current dasha/antardasha period and how it affects this question
-- Give timing indicators where applicable (dasha periods, upcoming transits)
+- Analyse the active Mahadasha / Antardasha / Pratyantardasha triad alongside **KP Transit Significators** (Transit Star Lord delivery, Sub Lord confirmation, and Transit-in-Natal-Cusps Kundali A/B/C/D significators)
+- Give timing indicators where applicable (Dasha × Transit Core/Peak overlap, tight transit-to-cusp aspects, upcoming antardashas)
 - Be confident, specific, and insightful — not generic
 - Use clear headings and bullet points
 - Use emojis for readability
