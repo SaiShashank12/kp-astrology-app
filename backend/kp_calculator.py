@@ -817,3 +817,43 @@ def calculate_transit_significators(
         "by_planet": by_planet,
         "by_house": by_house,
     }
+
+
+def build_transit_in_natal_chart(
+    chart: KPChart,
+    transits: Optional[Dict[str, Any]] = None,
+) -> KPChart:
+    """
+    Build a KPChart representing TRANSITING planets placed inside the native's
+    NATAL Placidus house cusps & natal Lagna.
+
+    This returned KPChart works directly with:
+      - render_north_indian_chart(transit_chart)   -> Diamond Kundali
+      - calculate_kp_significators(transit_chart)  -> 4-Fold A/B/C/D Significators
+        (Levels A/B from transit occupants & their current star lords;
+         Levels C/D from natal cusp lords & transit planets in their stars)
+    """
+    if transits is None:
+        transits = calculate_current_transits(chart)
+
+    ts_parts = transits["timestamp_utc"].split(" ")
+    t_date = ts_parts[0] if len(ts_parts) >= 1 else ""
+    t_time = ts_parts[1] if len(ts_parts) >= 2 else "00:00"
+
+    return KPChart(
+        name=f"{chart.name} (Transit in Natal Cusps)",
+        birth_date=t_date,
+        birth_time=t_time,
+        birth_place=chart.birth_place,
+        latitude=chart.latitude,
+        longitude_place=chart.longitude_place,
+        timezone_offset=0.0,
+        tz_name="UTC",
+        julian_day=transits["julian_day"],
+        ayanamsa=transits["ayanamsa"],
+        lagna_longitude=chart.lagna_longitude,
+        planets=list(transits["planets"]),
+        outer_planets=list(transits["outer_planets"]),
+        cusps=list(chart.cusps),
+        dashas=list(chart.dashas),
+    )

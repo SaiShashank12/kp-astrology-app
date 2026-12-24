@@ -218,6 +218,10 @@ def render_north_indian_chart(
     chart: KPChart,
     figsize: float = 8.0,
     include_outers: bool = False,
+    lagna_label: str = "ASC / LAGNA",
+    accent_color: str = "#B388FF",
+    line_color: str = "#7C4DFF",
+    planet_color: str = "#FFF59D",
 ) -> plt.Figure:
     """
     Render traditional North Indian (Diamond / Kundali) chart.
@@ -235,7 +239,7 @@ def render_north_indian_chart(
     ax.axis('off')
 
     # Outer square background
-    rect = plt.Rectangle((0, 0), 1, 1, facecolor='#16162A', edgecolor='#B388FF', linewidth=2.5)
+    rect = plt.Rectangle((0, 0), 1, 1, facecolor='#16162A', edgecolor=accent_color, linewidth=2.5)
     ax.add_patch(rect)
 
     # Draw geometric lines
@@ -244,7 +248,7 @@ def render_north_indian_chart(
         [(0.5, 1), (1, 0.5)], [(1, 0.5), (0.5, 0)], [(0.5, 0), (0, 0.5)], [(0, 0.5), (0.5, 1)]
     ]
     for p1, p2 in lines:
-        ax.plot([p1[0], p2[0]], [p1[1], p2[1]], color='#7C4DFF', lw=1.6, alpha=0.9)
+        ax.plot([p1[0], p2[0]], [p1[1], p2[1]], color=line_color, lw=1.6, alpha=0.9)
 
     # Kendra houses highlight (1, 4, 7, 10)
     kendras = [
@@ -286,7 +290,7 @@ def render_north_indian_chart(
         ax.text(sx, sy, str(sign_n), fontsize=10.5, color='#C5CAE9', fontweight='bold', ha='center', va='center')
 
         if h == 1:
-            ax.text(0.5, 0.93, 'ASC / LAGNA', fontsize=7.5, color='#FFD54F', fontweight='bold', ha='center', va='center')
+            ax.text(0.5, 0.93, lagna_label, fontsize=7.5, color='#FFD54F', fontweight='bold', ha='center', va='center')
 
         cx, cy = house_centers[h]
         plist = house_planets[h]
@@ -296,7 +300,7 @@ def render_north_indian_chart(
                 r = ' ℞' if pl.is_retrograde else ''
                 sym = PLANET_SYMBOLS.get(pl.name, pl.name[:2])
                 lines_p.append(f"{sym} {pl.name[:2]}{r} {int(pl.degree_in_sign)}°")
-            ax.text(cx, cy, '\n'.join(lines_p), fontsize=8.0, color='#FFF59D', fontweight='bold', ha='center', va='center', linespacing=1.25)
+            ax.text(cx, cy, '\n'.join(lines_p), fontsize=8.0, color=planet_color, fontweight='bold', ha='center', va='center', linespacing=1.25)
 
     plt.tight_layout(pad=0.5)
     return fig

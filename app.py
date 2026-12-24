@@ -24,7 +24,7 @@ import matplotlib.pyplot as plt
 from backend.kp_calculator import (
     calculate_kp_chart, find_current_dasha,
     calculate_kp_significators, calculate_current_transits,
-    calculate_transit_significators,
+    calculate_transit_significators, build_transit_in_natal_chart,
 )
 # KP Astrology App - Refreshed
 from backend.chart_renderer import render_chart, render_north_indian_chart, render_jyotichart_north
@@ -697,12 +697,112 @@ else:
                     )
 
             st.markdown("")
-            sub_tpos, sub_tsignif, sub_tnatal, sub_tcusp = st.tabs([
+            sub_tkundali, sub_tpos, sub_tsignif, sub_tnatal, sub_tcusp = st.tabs([
+                "💎 Transit Kundali",
                 "🪐 Transit Positions",
-                "👑 Transit Significators",
+                "👑 Dasha × Transit",
                 "📐 Transit → Natal Planets",
                 "🏠 Transit → Natal Cusps",
             ])
+
+            with sub_tkundali:
+                transit_chart = build_transit_in_natal_chart(chart, transits)
+                tk_sig = calculate_kp_significators(transit_chart)
+
+                st.markdown(
+                    f"""
+                    <div class="kp-card" style="padding:0.8rem 1.2rem; margin-bottom:0.8rem;">
+                        <div style="font-size:0.88rem; color:#4DD0E1; font-weight:bold;">
+                            💎 Transit Planets in Natal Cusps Kundali ({transits['timestamp_utc']})
+                        </div>
+                        <div style="font-size:0.8rem; color:#AAAACC; margin-top:0.2rem;">
+                            Fixed <b>Natal Lagna ({chart.lagna_sign}) & Placidus Cusps</b> with live <b>Transiting Planets</b> placed inside each natal house.
+                            The 4-fold KP significators below are computed directly from <i>this</i> Kundali.
+                        </div>
+                    </div>
+                    """,
+                    unsafe_allow_html=True,
+                )
+
+                col_tk, col_tk_houses = st.columns([1.15, 1])
+                with col_tk:
+                    fig_tk = render_north_indian_chart(
+                        transit_chart,
+                        figsize=7.5,
+                        include_outers=include_outer_t,
+                        lagna_label="NATAL LAGNA · TRANSITS",
+                        accent_color="#4DD0E1",
+                        line_color="#00ACC1",
+                        planet_color="#80DEEA",
+                    )
+                    st.pyplot(fig_tk, use_container_width=True)
+                    plt.close(fig_tk)
+
+                with col_tk_houses:
+                    st.markdown("##### 🏠 Transiting Planets in Natal Houses")
+                    tk_hrows = []
+                    display_tk = list(transit_chart.planets) + (
+                        list(transit_chart.outer_planets) if include_outer_t else []
+                    )
+                    for h in range(1, 13):
+                        c_obj = chart.get_cusp(h)
+                        occ = [
+                            f"{PLANET_SYMBOLS.get(p.name,'')} {p.name}{p.retro_marker} ({int(p.degree_in_sign)}°)"
+                            for p in display_tk if p.house == h
+                        ]
+                        tk_hrows.append({
+                            "House": f"H{h}" + (" (Asc)" if h == 1 else ""),
+                            "Natal Sign": f"{SIGN_SYMBOLS.get(c_obj.sign,'')} {c_obj.sign}" if c_obj else "—",
+                            "Natal Cusp": c_obj.dms if c_obj else "—",
+                            "Cusp Lord": c_obj.sign_lord if c_obj else "—",
+                            "Transit Planets Inside": ", ".join(occ) if occ else "—",
+                        })
+                    st.dataframe(pd.DataFrame(tk_hrows), use_container_width=True, hide_index=True)
+
+                st.markdown("#### 👑 4-Fold KP Significators for This Transit Kundali")
+                st.caption(
+                    "**Level A:** Transit planet in Star of transit occupant · "
+                    "**Level B:** Transit occupant · "
+                    "**Level C:** Transit planet in Star of natal cusp lord · "
+                    "**Level D:** Natal cusp lord"
+                )
+                tk_tab_planet, tk_tab_house = st.tabs([
+                    "🪐 Planetary Significators",
+                    "🏠 House Significators (A, B, C, D)",
+                ])
+
+                with tk_tab_planet:
+                    tk_ps = tk_sig["planet_significators"]
+                    tk_prows = []
+                    for tp in transit_chart.planets:
+                        pdata = tk_ps.get(tp.name, {})
+                        hg = [f"H{h} ({gr})" for h, gr in pdata.get("houses_signified", [])]
+                        tk_prows.append({
+                            "Planet": f"{PLANET_SYMBOLS.get(tp.name,'')} {tp.name}{tp.retro_marker}",
+                            "Transit Sign / Deg": f"{SIGN_SYMBOLS.get(tp.sign,'')} {tp.sign} {tp.dms}",
+                            "Transit House": f"Natal H{tp.house}",
+                            "Transit Star Lord": tp.star_lord,
+                            "Transit Sub Lord": tp.sub_lord,
+                            "Houses Signified (A–D)": ", ".join(hg) if hg else "—",
+                        })
+                    st.dataframe(pd.DataFrame(tk_prows), use_container_width=True, hide_index=True)
+
+                with tk_tab_house:
+                    tk_hs = tk_sig["house_significators"]
+                    tk_hsrows = []
+                    for h in range(1, 13):
+                        c_obj = chart.get_cusp(h)
+                        info = tk_hs[h]
+                        tk_hsrows.append({
+                            "House": f"House {h}",
+                            "Natal Sign": c_obj.sign if c_obj else "—",
+                            "Sub Lord": c_obj.sub_lord if c_obj else "—",
+                            "Level A (Star of T.Occ)": ", ".join(info["A"]) if info["A"] else "—",
+                            "Level B (T.Occupant)": ", ".join(info["B"]) if info["B"] else "—",
+                            "Level C (Star of Lord)": ", ".join(info["C"]) if info["C"] else "—",
+                            "Level D (Natal Lord)": ", ".join(info["D"]) if info["D"] else "—",
+                        })
+                    st.dataframe(pd.DataFrame(tk_hsrows), use_container_width=True, hide_index=True)
 
             with sub_tpos:
                 display_list = list(transits["planets"]) + (

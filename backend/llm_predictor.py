@@ -15,6 +15,7 @@ from backend.constants import PLANET_SYMBOLS, SIGN_SYMBOLS
 from backend.kp_calculator import (
     find_current_dasha, calculate_kp_significators,
     calculate_current_transits, calculate_transit_significators,
+    build_transit_in_natal_chart,
 )
 from backend.western import calculate_planet_to_cusp_aspects
 
@@ -338,6 +339,12 @@ Antardasha (Sub-Periods — current & upcoming):
     # ── Section 8: Current Planetary Transits (Gochar) & Transit Significators ──
     transits = calculate_current_transits(chart)
     t_signif = calculate_transit_significators(chart, transits)
+    transit_kundali = build_transit_in_natal_chart(chart, transits)
+    tk_planet_sig = calculate_kp_significators(transit_kundali)["planet_significators"]
+    tk_sig_lines = []
+    for tp in transit_kundali.planets:
+        hg = ", ".join(f"H{h}({gr})" for h, gr in tk_planet_sig.get(tp.name, {}).get("houses_signified", [])) or "—"
+        tk_sig_lines.append(f"  {tp.name:9s} (Transit in Natal H{tp.house:02d}, SL:{tp.star_lord:7s}) -> {hg}")
     t_rows = []
     for tp in transits["planets"]:
         retro = " (R)" if tp.is_retrograde else ""
@@ -373,6 +380,9 @@ Antardasha (Sub-Periods — current & upcoming):
     transits_section = (
         f"=== CURRENT PLANETARY TRANSITS / GOCHAR ({transits['timestamp_utc']}) ===\n"
         + "\n".join(t_rows)
+        + "\n\n=== TRANSIT-IN-NATAL-CUSPS KUNDALI: 4-FOLD PLANETARY SIGNIFICATORS (A/B/C/D) ===\n"
+        + "(Natal Lagna & Placidus cusps fixed; transiting planets placed inside natal houses.)\n"
+        + "\n".join(tk_sig_lines)
         + "\n\n=== KP TRANSIT SIGNIFICATORS (Transit Sign/Star/Sub Lords -> Natal Houses) ===\n"
         + f"(Rule: Dasha [{dtriad['maha']}/{dtriad['antar']}/{dtriad['prat']}] shared core houses (2+ lords): {dtriad['core_houses']}; "
         + f"3/3 peak houses: {dtriad['peak_houses']}. Events manifest when Transit Star Lord delivers & Transit Sub Lord confirms these converged houses.)\n"
