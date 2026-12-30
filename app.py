@@ -651,9 +651,9 @@ else:
                     if is_cur or (start <= today_date + datetime.timedelta(days=365) and end >= today_date - datetime.timedelta(days=180)):
                         dur_days = (end - start).days
                         prat_rows.append({
-                            "Pratyantardasha": f"{PLANET_SYMBOLS.get(prat_n,'')} {prat_n}",
-                            "Antardasha": f"{PLANET_SYMBOLS.get(antar_n,'')} {antar_n}",
                             "Mahadasha": f"{PLANET_SYMBOLS.get(maha_n,'')} {maha_n}",
+                            "Antardasha": f"{PLANET_SYMBOLS.get(antar_n,'')} {antar_n}",
+                            "Pratyantardasha": f"{PLANET_SYMBOLS.get(prat_n,'')} {prat_n}",
                             "Start": d.start_date,
                             "End": d.end_date,
                             "Duration": f"{dur_days} days",
