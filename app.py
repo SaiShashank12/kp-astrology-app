@@ -791,9 +791,10 @@ else:
                     )
 
             st.markdown("")
-            sub_tkundali, sub_hsummary, sub_tsignif, sub_tpos, sub_matrix = st.tabs([
+            sub_tkundali, sub_hsummary, sub_beta, sub_tsignif, sub_tpos, sub_matrix = st.tabs([
                 "💎 Transit Kundali",
                 "🏠 House Summary",
+                "🧪 Beta: House UI",
                 "👑 Dasha × Transit",
                 "🪐 Transit Positions",
                 "📊 Aspect Matrix",
@@ -920,10 +921,192 @@ else:
                         "Sub Lord": sub_lord or "—",
                         "Sign": f"{SIGN_SYMBOLS.get(c_obj.sign, '')} {c_obj.sign}".strip() if c_obj else "—",
                         "Degree in Sign": c_obj.dms if c_obj else "—",
-                        "Natal Significator": ", ".join(f"H{hn} ({gr})" for hn, gr in natal_hg) if natal_hg else "—",
-                        "Transit Significator": ", ".join(f"H{hn} ({gr})" for hn, gr in transit_hg) if transit_hg else "—",
+                        "Natal Significator": ", ".join(f"{hn} ({gr})" for hn, gr in natal_hg) if natal_hg else "—",
+                        "Transit Significator": ", ".join(f"{hn} ({gr})" for hn, gr in transit_hg) if transit_hg else "—",
                     })
                 st.dataframe(pd.DataFrame(hs_rows), use_container_width=True, hide_index=True)
+
+            with sub_beta:
+                st.markdown("#### 🧪 Beta · Visual KP House Activation Board")
+                st.caption(
+                    f"Designed for instant scanning · Each card highlights a house cusp's **Sub Lord**, "
+                    f"its **Natal vs Transit** signified houses graded **A–D**, and confirmed **overlap** ({transits['timestamp_utc']})."
+                )
+
+                _house_themes = {
+                    1:  ("Ascendant · Self", "Vitality, identity, body"),
+                    2:  ("Wealth · Family", "Savings, speech, assets"),
+                    3:  ("Courage · Skills", "Siblings, communication, travel"),
+                    4:  ("Home · Roots", "Property, mother, peace"),
+                    5:  ("Joy · Creativity", "Romance, children, intellect"),
+                    6:  ("Work · Service", "Job, health, competition"),
+                    7:  ("Partnerships", "Marriage, business, contracts"),
+                    8:  ("Transformation", "Longevity, sudden shifts, depth"),
+                    9:  ("Fortune · Dharma", "Luck, higher learning, travel"),
+                    10: ("Career · Status", "Profession, authority, fame"),
+                    11: ("Gains · Network", "Income, fulfillment, friends"),
+                    12: ("Foreign · Release", "Expenses, solitude, distant lands"),
+                }
+                _life_filters = {
+                    "All 12 Houses": list(range(1, 13)),
+                    "💼 Career (2,6,10,11)": [2, 6, 10, 11],
+                    "💑 Love (2,5,7,11)": [2, 5, 7, 11],
+                    "💰 Wealth (2,6,11)": [2, 6, 11],
+                    "🏥 Health (1,6,8,12)": [1, 6, 8, 12],
+                    "🏠 Home (4,11,12)": [4, 11, 12],
+                }
+                _grade_palette = {
+                    "A": ("#FFB300", "#1F1600"),
+                    "B": ("#8E6CEF", "#FFFFFF"),
+                    "C": ("#26C6DA", "#062529"),
+                    "D": ("#546E7A", "#ECEFF1"),
+                }
+
+                # Determine active Dasha roles per planet for sub-lord badges
+                _b_ref = datetime.date.fromisoformat(transits["date_iso"]) if transits.get("date_iso") else datetime.date.today()
+                _bm, _ba, _bp = find_current_dasha(chart.dashas, _b_ref)
+                _dasha_roles = {}
+                if _bm:
+                    _dasha_roles.setdefault(_bm.planet, []).append("Maha")
+                if _ba and " / " in _ba.planet:
+                    _dasha_roles.setdefault(_ba.planet.split(" / ")[1], []).append("Antar")
+                if _bp and " / " in _bp.planet:
+                    _dasha_roles.setdefault(_bp.planet.split(" / ")[2], []).append("Prat")
+
+                _sel_filter = st.radio(
+                    "Filter by Life Area:",
+                    list(_life_filters.keys()),
+                    horizontal=True,
+                    key="beta_house_filter",
+                )
+                _visible_houses = _life_filters[_sel_filter]
+
+                # Compute summary stats for header KPI strip
+                _high_houses = []
+                _card_payloads = []
+                for h in _visible_houses:
+                    c_obj = chart.get_cusp(h)
+                    sl = c_obj.sub_lord if c_obj else ""
+                    nhg = sorted(natal_ps.get(sl, {}).get("houses_signified", []), key=lambda x: x[0])
+                    thg = sorted(transit_ps.get(sl, {}).get("houses_signified", []), key=lambda x: x[0])
+                    n_set = {hn for hn, _ in nhg}
+                    t_set = {hn for hn, _ in thg}
+                    overlap = sorted(n_set & t_set)
+                    is_dasha_sl = sl in _dasha_roles
+                    if len(overlap) >= 3 or (overlap and is_dasha_sl):
+                        _high_houses.append(h)
+                        tier = ("🔥 HIGH", "#FF704333", "#FFAB91", "#FF7043")
+                    elif overlap:
+                        tier = ("⚡ ACTIVE", "#66BB6A2B", "#A5D6A7", "#66BB6A")
+                    else:
+                        tier = ("○ MILD", "#78909C22", "#B0BEC5", "#546E7A")
+                    _card_payloads.append((h, c_obj, sl, nhg, thg, overlap, is_dasha_sl, tier))
+
+                # Top summary KPI strip
+                k1, k2, k3 = st.columns(3)
+                k1.markdown(
+                    f"<div class='metric-box'><div class='metric-label'>Houses Shown</div>"
+                    f"<div class='metric-value'>{len(_visible_houses)}</div></div>",
+                    unsafe_allow_html=True,
+                )
+                k2.markdown(
+                    f"<div class='metric-box'><div class='metric-label'>🔥 High-Activation Houses</div>"
+                    f"<div class='metric-value'>{', '.join(str(x) for x in _high_houses) if _high_houses else 'None'}</div></div>",
+                    unsafe_allow_html=True,
+                )
+                _dt_txt = " / ".join(x for x in [
+                    _bm.planet if _bm else "",
+                    _ba.planet.split(" / ")[1] if (_ba and " / " in _ba.planet) else "",
+                    _bp.planet.split(" / ")[2] if (_bp and " / " in _bp.planet) else "",
+                ] if x)
+                k3.markdown(
+                    f"<div class='metric-box'><div class='metric-label'>Active Dasha Triad</div>"
+                    f"<div class='metric-value' style='font-size:1.05rem;'>{_dt_txt or '—'}</div></div>",
+                    unsafe_allow_html=True,
+                )
+
+                # Grade legend pills
+                st.markdown(
+                    "<div style='margin:0.75rem 0 0.65rem;display:flex;flex-wrap:wrap;gap:6px;align-items:center;'>"
+                    "<span style='font-size:0.75rem;color:#9EA4C8;margin-right:4px;font-weight:600;'>KP STRENGTH:</span>"
+                    "<span style='background:#FFB300;color:#1F1600;padding:2px 9px;border-radius:999px;font-size:0.72rem;font-weight:700;'>A · Star of Occ</span>"
+                    "<span style='background:#8E6CEF;color:#FFFFFF;padding:2px 9px;border-radius:999px;font-size:0.72rem;font-weight:700;'>B · Occupant</span>"
+                    "<span style='background:#26C6DA;color:#062529;padding:2px 9px;border-radius:999px;font-size:0.72rem;font-weight:700;'>C · Star of Lord</span>"
+                    "<span style='background:#546E7A;color:#ECEFF1;padding:2px 9px;border-radius:999px;font-size:0.72rem;font-weight:700;'>D · Lord</span>"
+                    "<span style='background:#102518;color:#A5D6A7;border:1.5px solid #4CAF50;padding:2px 9px;border-radius:999px;font-size:0.72rem;font-weight:700;'>✓ Ring = Natal ∩ Transit</span>"
+                    "</div>",
+                    unsafe_allow_html=True,
+                )
+
+                def _render_chips(hg_list, overlap_set):
+                    if not hg_list:
+                        return "<span style='color:#6E7499;font-size:0.78rem;'>—</span>"
+                    chips = []
+                    for hn, gr in hg_list:
+                        top_g = gr[0] if gr else "D"
+                        bg, fg = _grade_palette.get(top_g, ("#546E7A", "#ECEFF1"))
+                        ring = "box-shadow:0 0 0 2px #4CAF50,0 0 8px #4CAF5055;" if hn in overlap_set else ""
+                        title_attr = f"House {hn} · Grade {gr}" + (" · Confirmed in both Natal & Transit!" if hn in overlap_set else "")
+                        chips.append(
+                            f"<span title='{title_attr}' style='display:inline-flex;align-items:center;gap:3px;"
+                            f"background:{bg};color:{fg};padding:2px 8px;border-radius:999px;"
+                            f"font-size:0.75rem;font-weight:700;margin:2px 3px 2px 0;{ring}'>"
+                            f"{hn}<span style='opacity:0.82;font-size:0.65rem;'>{gr}</span></span>"
+                        )
+                    return "".join(chips)
+
+                # 2-column responsive glassmorphism card grid
+                for i in range(0, len(_card_payloads), 2):
+                    gcols = st.columns(2)
+                    for gcol, item in zip(gcols, _card_payloads[i:i + 2]):
+                        h, c_obj, sl, nhg, thg, overlap, is_dasha_sl, (t_txt, t_bg, t_fg, t_bd) = item
+                        theme_title, theme_sub = _house_themes.get(h, (f"House {h}", ""))
+                        sign_txt = f"{SIGN_SYMBOLS.get(c_obj.sign,'')} {c_obj.sign}" if c_obj else "—"
+                        dms_txt = c_obj.dms if c_obj else "—"
+                        sl_sym = PLANET_SYMBOLS.get(sl, "")
+                        dasha_pill = ""
+                        if is_dasha_sl:
+                            roles_str = "/".join(_dasha_roles[sl])
+                            dasha_pill = (
+                                f"<span style='background:#7C4DFF33;border:1px solid #9575CD;"
+                                f"color:#E1D5FF;padding:1px 7px;border-radius:999px;font-size:0.68rem;"
+                                f"font-weight:700;margin-left:6px;'>★ {roles_str} Lord</span>"
+                            )
+                        ov_set = set(overlap)
+                        n_chips = _render_chips(nhg, ov_set)
+                        t_chips = _render_chips(thg, ov_set)
+                        ov_line = (
+                            f"<span style='color:#81C784;font-weight:700;'>✨ Confirmed Overlap: {', '.join(str(x) for x in overlap)}</span>"
+                            if overlap else "<span style='color:#7E85A8;'>No direct Natal ∩ Transit overlap</span>"
+                        )
+                        card_html = (
+                            f"<div style='background:linear-gradient(145deg,#181A2E 0%,#121426 100%);"
+                            f"border:1px solid {t_bd}55;border-radius:14px;padding:0.9rem 1.05rem;"
+                            f"margin-bottom:0.85rem;box-shadow:0 4px 16px rgba(0,0,0,0.28);'>"
+                            f"<div style='display:flex;justify-content:space-between;align-items:flex-start;gap:8px;margin-bottom:0.55rem;'>"
+                            f"<div style='display:flex;align-items:center;gap:10px;'>"
+                            f"<div style='background:linear-gradient(135deg,#6A4CFF,#9B59B6);color:#FFF;"
+                            f"font-weight:800;font-size:0.95rem;width:36px;height:36px;border-radius:10px;"
+                            f"display:flex;align-items:center;justify-content:center;flex-shrink:0;'>{h:02d}</div>"
+                            f"<div><div style='color:#F0ECFF;font-weight:700;font-size:0.95rem;line-height:1.15;'>{theme_title}</div>"
+                            f"<div style='color:#8E94B8;font-size:0.74rem;margin-top:2px;'>{sign_txt} · {dms_txt} · {theme_sub}</div></div></div>"
+                            f"<span style='background:{t_bg};color:{t_fg};border:1px solid {t_bd};"
+                            f"padding:2px 9px;border-radius:999px;font-size:0.68rem;font-weight:800;white-space:nowrap;'>{t_txt}</span></div>"
+                            f"<div style='background:#0F1120;border:1px solid #2A2E4D;border-radius:9px;"
+                            f"padding:6px 10px;margin-bottom:0.55rem;font-size:0.8rem;color:#D8D0FF;'>"
+                            f"<span style='color:#8E94B8;font-weight:600;margin-right:4px;'>SUB LORD:</span>"
+                            f"<b>{sl_sym} {sl or '—'}</b>{dasha_pill}</div>"
+                            f"<div style='display:flex;align-items:flex-start;gap:8px;margin-bottom:5px;'>"
+                            f"<div style='width:58px;flex-shrink:0;font-size:0.68rem;font-weight:700;color:#9EA4C8;padding-top:4px;letter-spacing:0.4px;'>NATAL</div>"
+                            f"<div style='flex:1;'>{n_chips}</div></div>"
+                            f"<div style='display:flex;align-items:flex-start;gap:8px;margin-bottom:8px;'>"
+                            f"<div style='width:58px;flex-shrink:0;font-size:0.68rem;font-weight:700;color:#4DD0E1;padding-top:4px;letter-spacing:0.4px;'>TRANSIT</div>"
+                            f"<div style='flex:1;'>{t_chips}</div></div>"
+                            f"<div style='border-top:1px solid #232742;padding-top:6px;font-size:0.74rem;display:flex;justify-content:space-between;'>"
+                            f"<div>{ov_line}</div>"
+                            f"<div style='color:#7E85A8;'>{len(overlap)}/{len({hn for hn,_ in nhg}) or 1} match</div></div></div>"
+                        )
+                        gcol.markdown(card_html, unsafe_allow_html=True)
 
             with sub_tpos:
                 display_list = list(transits["planets"]) + (
