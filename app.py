@@ -707,7 +707,89 @@ else:
                 unified_items.sort(key=lambda item: (item[0], item[1]))
                 unified_rows = [row for _, _, row in unified_items]
                 if unified_rows:
-                    st.dataframe(pd.DataFrame(unified_rows), use_container_width=True, hide_index=True)
+                    import html as _html
+                    import streamlit.components.v1 as components
+
+                    # Target the tightest active row (Level 3 Prat > Level 2 Antar > Level 1 Maha)
+                    target_idx = -1
+                    target_lvl = 0
+                    for idx, r in enumerate(unified_rows):
+                        if "ACTIVE NOW" in r["Status"]:
+                            lvl_num = int(r["Level"][0])
+                            if lvl_num >= target_lvl:
+                                target_lvl = lvl_num
+                                target_idx = idx
+
+                    col_order = ["Level", "Mahadasha", "Antardasha", "Pratyantardasha", "Start", "End", "Duration", "Status"]
+                    th_html = "".join(f"<th>{_html.escape(c)}</th>" for c in col_order)
+                    tr_list = []
+                    for idx, r in enumerate(unified_rows):
+                        is_active = "ACTIVE NOW" in r["Status"]
+                        is_target = idx == target_idx
+                        cls = "active-row target-row" if is_target else ("active-row" if is_active else "")
+                        rid = ' id="current-dasha-row"' if is_target else ""
+                        tds = "".join(f"<td>{_html.escape(str(r[c]))}</td>" for c in col_order)
+                        tr_list.append(f'<tr class="{cls}"{rid}>{tds}</tr>')
+
+                    table_html = f"""
+                    <!DOCTYPE html>
+                    <html>
+                    <head>
+                    <style>
+                        body {{ margin: 0; padding: 0; background: transparent; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; color: #E8E0FF; }}
+                        .toolbar {{ display: flex; justify-content: flex-end; margin-bottom: 6px; }}
+                        .jump-btn {{
+                            background: #2D2D44; color: #C8B6FF; border: 1px solid #7C4DFF88;
+                            border-radius: 6px; padding: 4px 10px; font-size: 12px; cursor: pointer;
+                        }}
+                        .jump-btn:hover {{ background: #3D3D5C; }}
+                        .scroll-wrap {{
+                            max-height: 410px; overflow-y: auto; overflow-x: auto;
+                            border: 1px solid #3A3A5A; border-radius: 8px; background: #0E1117;
+                        }}
+                        table {{ border-collapse: collapse; width: 100%; font-size: 13px; }}
+                        thead th {{
+                            position: sticky; top: 0; z-index: 2;
+                            background: #2D2D44; color: #C8B6FF; text-align: left;
+                            padding: 9px 10px; border-bottom: 1px solid #4A4A70; white-space: nowrap;
+                        }}
+                        tbody td {{
+                            padding: 7px 10px; border-bottom: 1px solid #1F2335; white-space: nowrap;
+                        }}
+                        tbody tr:hover {{ background: #1E2238; }}
+                        tbody tr.active-row {{
+                            background: #1B3A26; color: #C8F7D6; font-weight: 600;
+                        }}
+                        tbody tr.target-row {{
+                            background: #224D30; box-shadow: inset 4px 0 0 #66BB6A;
+                        }}
+                    </style>
+                    </head>
+                    <body>
+                        <div class="toolbar">
+                            <button class="jump-btn" onclick="jumpToCurrent()">🎯 Jump to Current Dasha</button>
+                        </div>
+                        <div class="scroll-wrap" id="dasha-scroll">
+                            <table>
+                                <thead><tr>{th_html}</tr></thead>
+                                <tbody>{''.join(tr_list)}</tbody>
+                            </table>
+                        </div>
+                        <script>
+                            function jumpToCurrent() {{
+                                var wrap = document.getElementById('dasha-scroll');
+                                var row = document.getElementById('current-dasha-row');
+                                if (wrap && row) {{
+                                    var targetTop = row.offsetTop - (wrap.clientHeight / 2) + (row.clientHeight / 2);
+                                    wrap.scrollTop = Math.max(0, targetTop);
+                                }}
+                            }}
+                            setTimeout(jumpToCurrent, 60);
+                        </script>
+                    </body>
+                    </html>
+                    """
+                    components.html(table_html, height=455, scrolling=False)
                 else:
                     st.info("No Dasha periods match the selected range.")
 
