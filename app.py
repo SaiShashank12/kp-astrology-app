@@ -170,12 +170,11 @@ with st.sidebar:
     st.markdown("---")
     st.markdown("### ⚙️ Display")
     show_wheel   = st.checkbox("Birth Charts (Vedic & Western)", value=True)
-    show_western = st.checkbox("Planetary Aspects",               value=True)
     show_planets = st.checkbox("Planetary Table",                 value=True)
     show_cusps   = st.checkbox("House Cusps",                     value=True)
-    show_signif   = st.checkbox("KP Significators (A, B, C, D)",   value=True)
-    show_dasha    = st.checkbox("Dasha Timeline",                  value=True)
-    show_transits = st.checkbox("Current Transits (Gochar)",       value=True)
+    show_signif  = st.checkbox("KP Significators (A, B, C, D)",   value=True)
+    show_dasha   = st.checkbox("Dasha Timeline",                  value=True)
+    show_gochar  = st.checkbox("Gochar & Aspects (Transit + Matrix)", value=True)
 
     st.markdown("---")
     generate_btn = st.button("✨ Generate Chart", type="primary", use_container_width=True)
@@ -286,14 +285,13 @@ else:
     # ─────────────────────────────────────────
     # TABS
     # ─────────────────────────────────────────
-    tab_chart, tab_western, tab_planets, tab_cusps, tab_signif, tab_dasha, tab_transits, tab_ai = st.tabs([
+    tab_chart, tab_planets, tab_cusps, tab_signif, tab_dasha, tab_gochar, tab_ai = st.tabs([
         "🎯 Birth Charts",
-        "📐 Aspects",
         "🪐 Planets",
         "🏠 House Cusps",
         "👑 KP Significators",
         "🌀 Dashas",
-        "🌠 Transits",
+        "🌠 Gochar & Aspects",
         "🤖 AI Predictions",
     ])
 
@@ -388,123 +386,6 @@ else:
                     fig_w = render_chart(chart, figsize=7.0, show_aspects=True)
                     st.pyplot(fig_w, use_container_width=True)
                     plt.close(fig_w)
-
-    # ── TAB 2: Planetary Aspects (Pro Western Aspects Matrix) ──
-    with tab_western:
-        if show_western:
-            import importlib
-            import backend.western as _wmod
-            if getattr(_wmod, "MATRIX_RENDER_VERSION", 0) < 2:
-                _wmod = importlib.reload(_wmod)
-
-            st.markdown("### 📐 Western Aspects")
-            col_wnodes, col_wouters = st.columns([1, 1])
-            with col_wnodes:
-                w_inc_nodes = st.checkbox("Include RAH / KET", value=False, key="wa_inc_nodes")
-            with col_wouters:
-                w_inc_outers = st.checkbox("Include URA / NEP / PLU", value=True, key="wa_inc_outers")
-
-            # Orb settings stored in session state
-            if "wa_orbs" not in st.session_state:
-                st.session_state.wa_orbs = dict(_wmod.DEFAULT_EXTENDED_ORBS)
-
-            with st.expander("⚙️ Orb Settings…"):
-                orb_cols = st.columns(5)
-                updated_orbs = {}
-                for idx, asp_def in enumerate(_wmod.EXTENDED_WESTERN_ASPECTS):
-                    aname = asp_def["name"]
-                    with orb_cols[idx % 5]:
-                        updated_orbs[aname] = st.number_input(
-                            f"{aname} ({int(asp_def['angle'])}°)",
-                            min_value=0.0,
-                            max_value=12.0,
-                            value=float(st.session_state.wa_orbs.get(aname, asp_def["default_orb"])),
-                            step=0.5,
-                            key=f"orb_{aname}",
-                        )
-                st.session_state.wa_orbs = updated_orbs
-                if st.button("Reset Default Orbs", key="reset_wa_orbs"):
-                    st.session_state.wa_orbs = dict(_wmod.DEFAULT_EXTENDED_ORBS)
-                    st.rerun()
-
-            wa_transits = calculate_current_transits(chart)
-
-            tab_pp, tab_pc, tab_tc, tab_nt = st.tabs([
-                "Planet ↔ Planet",
-                "Planet → Cusp",
-                "Transit → Cusp",
-                "Natal vs Transit",
-            ])
-
-            with tab_pp:
-                mat_pp = _wmod.compute_western_aspect_matrix(
-                    chart, mode="planet_planet", transits=wa_transits,
-                    orbs=st.session_state.wa_orbs, include_nodes=w_inc_nodes, include_outers=w_inc_outers,
-                )
-                st.markdown(_wmod.render_aspect_matrix_html(mat_pp, corner_label="Planet"), unsafe_allow_html=True)
-
-            with tab_pc:
-                mat_pc = _wmod.compute_western_aspect_matrix(
-                    chart, mode="planet_cusp", transits=wa_transits,
-                    orbs=st.session_state.wa_orbs, include_nodes=w_inc_nodes, include_outers=w_inc_outers,
-                )
-                st.markdown(_wmod.render_aspect_matrix_html(mat_pc, corner_label="Planet"), unsafe_allow_html=True)
-
-            with tab_tc:
-                st.caption(f"Live Transits ({wa_transits['timestamp_utc']}) → Natal Placidus Cusps")
-                mat_tc = _wmod.compute_western_aspect_matrix(
-                    chart, mode="transit_cusp", transits=wa_transits,
-                    orbs=st.session_state.wa_orbs, include_nodes=w_inc_nodes, include_outers=w_inc_outers,
-                )
-                st.markdown(_wmod.render_aspect_matrix_html(mat_tc, corner_label="Transit"), unsafe_allow_html=True)
-
-            with tab_nt:
-                st.caption(f"Live Transits ({wa_transits['timestamp_utc']}) vs Natal Planets (Rows = Transit, Cols = Natal)")
-                mat_nt = _wmod.compute_western_aspect_matrix(
-                    chart, mode="natal_transit", transits=wa_transits,
-                    orbs=st.session_state.wa_orbs, include_nodes=w_inc_nodes, include_outers=w_inc_outers,
-                )
-                st.markdown(_wmod.render_aspect_matrix_html(mat_nt, corner_label="T \\ N"), unsafe_allow_html=True)
-
-            st.markdown("")
-            with st.expander("📋 Detailed Aspect List (Kerykeion & Cusp Degrees)"):
-                aspects_list = calculate_aspects(chart, include_outers=True)
-                det_p, det_c = st.tabs(["🪐 Planet-to-Planet List", "🏠 Planet-to-Cusp List"])
-                with det_p:
-                    if aspects_list:
-                        asp_rows = [
-                            {
-                                "Planet 1": f"{PLANET_SYMBOLS.get(asp.body1, '')} {asp.body1}".strip(),
-                                "Aspect": f"{asp.aspect_symbol} {asp.aspect_name}",
-                                "Planet 2": f"{PLANET_SYMBOLS.get(asp.body2, '')} {asp.body2}".strip(),
-                                "Angle": f"{asp.angle:.2f}°",
-                                "Orb": f"{asp.orb:.2f}°",
-                                "Nature": asp.nature,
-                            }
-                            for asp in aspects_list
-                        ]
-                        st.dataframe(pd.DataFrame(asp_rows), use_container_width=True, hide_index=True)
-                    else:
-                        st.info("No major aspects found within standard orb tolerances.")
-                with det_c:
-                    cusp_aspects = calculate_planet_to_cusp_aspects(chart, include_outers=True, orb_limit=4.0)
-                    if cusp_aspects:
-                        c_rows = [
-                            {
-                                "Planet": f"{PLANET_SYMBOLS.get(asp['planet'], '')} {asp['planet']}".strip(),
-                                "Planet Degree": asp["planet_dms"],
-                                "Aspect": f"{asp['aspect_symbol']} {asp['aspect_name']}",
-                                "House Cusp": asp["house_label"],
-                                "Cusp Degree": asp["cusp_dms"],
-                                "Angle": f"{asp['angle']:.2f}°",
-                                "Orb": f"{asp['orb']:.2f}°",
-                                "Quality": asp["nature"],
-                            }
-                            for asp in cusp_aspects
-                        ]
-                        st.dataframe(pd.DataFrame(c_rows), use_container_width=True, hide_index=True)
-                    else:
-                        st.info("No planet-to-house cusp aspects found within 4.0° orb.")
 
     # ── TAB 2: Planetary Positions ─────────────
     with tab_planets:
@@ -848,10 +729,11 @@ else:
                         })
                 st.dataframe(pd.DataFrame(prat_rows), use_container_width=True, hide_index=True)
 
-    # ── TAB 6: Current Transits (Gochar) ───────
-    with tab_transits:
-        if show_transits:
-            st.markdown("### 🌠 Current Planetary Transits (Gochar)")
+    # ── TAB 6: Gochar & Aspects (Merged KP Transits + Western Aspects) ──
+    with tab_gochar:
+        if show_gochar:
+            st.markdown("### 🌠 Gochar & Aspects — Transits × KP Geometry")
+            st.caption("Unified KP timing hub: live **Gochar transits**, **Transit-in-Natal-Cusps Kundali**, **Dasha × Transit significators**, and **full-width color-coded Aspect Matrices**.")
             col_tmode, col_tdate, col_touter = st.columns([1.2, 1.2, 1])
             with col_tmode:
                 transit_mode = st.radio(
@@ -909,13 +791,11 @@ else:
                     )
 
             st.markdown("")
-            sub_tkundali, sub_tpos, sub_tsignif, sub_tnatal, sub_tcusp, sub_ttransit = st.tabs([
+            sub_tkundali, sub_tsignif, sub_tpos, sub_matrix = st.tabs([
                 "💎 Transit Kundali",
-                "🪐 Transit Positions",
                 "👑 Dasha × Transit",
-                "📐 Transit → Natal Planets",
-                "🏠 Transit → Natal Cusps",
-                "🌐 Transit ↔ Transit",
+                "🪐 Transit Positions",
+                "📊 Aspect Matrix",
             ])
 
             with sub_tkundali:
@@ -1110,108 +990,170 @@ else:
 - **Dasha Overlap (`🔥 Strong`):** Houses simultaneously signified by the active **Maha / Antar / Pratyantardasha** *and* the transiting planet's **Star Lord + Sub Lord** — prime timing windows for events.
                     """)
 
-            with sub_tnatal:
+            with sub_matrix:
                 import importlib
-                import backend.western as _twmod
-                if getattr(_twmod, "MATRIX_RENDER_VERSION", 0) < 2:
-                    _twmod = importlib.reload(_twmod)
+                import backend.western as _wmod
+                if getattr(_wmod, "MATRIX_RENDER_VERSION", 0) < 2:
+                    _wmod = importlib.reload(_wmod)
+
+                col_wnodes, col_wouters = st.columns([1, 1])
+                with col_wnodes:
+                    w_inc_nodes = st.checkbox("Include RAH / KET", value=False, key="ga_inc_nodes")
+                with col_wouters:
+                    w_inc_outers = st.checkbox("Include URA / NEP / PLU", value=True, key="ga_inc_outers")
 
                 if "wa_orbs" not in st.session_state:
-                    st.session_state.wa_orbs = dict(_twmod.DEFAULT_EXTENDED_ORBS)
-                col_tn1, col_tn2 = st.columns([1, 1])
-                with col_tn1:
-                    tn_inc_nodes = st.checkbox("Include RAH / KET", value=False, key="tn_inc_nodes")
-                with col_tn2:
-                    tn_inc_outers = st.checkbox("Include URA / NEP / PLU", value=True, key="tn_inc_outers")
+                    st.session_state.wa_orbs = dict(_wmod.DEFAULT_EXTENDED_ORBS)
 
-                st.caption(f"Transits ({transits['timestamp_utc']}) vs Natal Planets · Rows = Transit, Cols = Natal · Adjust orbs in **📐 Aspects → Orb Settings…**")
-                mat_tn = _twmod.compute_western_aspect_matrix(
-                    chart, mode="natal_transit", transits=transits,
-                    orbs=st.session_state.wa_orbs, include_nodes=tn_inc_nodes, include_outers=tn_inc_outers,
-                )
-                st.markdown(_twmod.render_aspect_matrix_html(mat_tn, corner_label="T \\ N"), unsafe_allow_html=True)
+                with st.expander("⚙️ Orb Settings…"):
+                    orb_cols = st.columns(5)
+                    updated_orbs = {}
+                    for idx, asp_def in enumerate(_wmod.EXTENDED_WESTERN_ASPECTS):
+                        aname = asp_def["name"]
+                        with orb_cols[idx % 5]:
+                            updated_orbs[aname] = st.number_input(
+                                f"{aname} ({int(asp_def['angle'])}°)",
+                                min_value=0.0,
+                                max_value=12.0,
+                                value=float(st.session_state.wa_orbs.get(aname, asp_def["default_orb"])),
+                                step=0.5,
+                                key=f"orb_{aname}",
+                            )
+                    st.session_state.wa_orbs = updated_orbs
+                    if st.button("Reset Default Orbs", key="reset_wa_orbs"):
+                        st.session_state.wa_orbs = dict(_wmod.DEFAULT_EXTENDED_ORBS)
+                        st.rerun()
 
-                with st.expander("📋 Detailed Transit → Natal Planet List"):
-                    t_natal = transits["natal_aspects"]
-                    if t_natal:
-                        an_rows = []
-                        for a in t_natal:
-                            r_tag = " ℞" if a["transit_retro"] else ""
-                            an_rows.append({
-                                "Transit Planet": f"{PLANET_SYMBOLS.get(a['transit_planet'],'')} {a['transit_planet']}{r_tag}",
-                                "Transit Pos": f"{SIGN_SYMBOLS.get(a['transit_sign'],'')} {a['transit_sign']} {a['transit_dms']}",
-                                "Aspect": f"{a['aspect_symbol']} {a['aspect_name']}",
-                                "Natal Planet": f"{PLANET_SYMBOLS.get(a['natal_planet'],'')} {a['natal_planet']} (H{a['natal_house']})",
-                                "Natal Pos": f"{SIGN_SYMBOLS.get(a['natal_sign'],'')} {a['natal_sign']} {a['natal_dms']}",
-                                "Orb": f"{a['orb']:.2f}°",
-                                "Nature": a["nature"],
-                            })
-                        st.dataframe(pd.DataFrame(an_rows), use_container_width=True, hide_index=True)
-                    else:
-                        st.info("No major transit-to-natal aspects within 3.5° orb on this date.")
+                m_tc, m_nt, m_tt, m_pc, m_pp = st.tabs([
+                    "Transit → Cusp",
+                    "Natal vs Transit",
+                    "Transit ↔ Transit",
+                    "Planet → Cusp",
+                    "Planet ↔ Planet",
+                ])
 
-            with sub_tcusp:
-                import importlib
-                import backend.western as _tcmod
-                if getattr(_tcmod, "MATRIX_RENDER_VERSION", 0) < 2:
-                    _tcmod = importlib.reload(_tcmod)
+                with m_tc:
+                    st.caption(f"Transits ({transits['timestamp_utc']}) → Natal Placidus Cusps (ASC..XII)")
+                    mat_tc = _wmod.compute_western_aspect_matrix(
+                        chart, mode="transit_cusp", transits=transits,
+                        orbs=st.session_state.wa_orbs, include_nodes=w_inc_nodes, include_outers=w_inc_outers,
+                    )
+                    st.markdown(_wmod.render_aspect_matrix_html(mat_tc, corner_label="Transit"), unsafe_allow_html=True)
 
-                if "wa_orbs" not in st.session_state:
-                    st.session_state.wa_orbs = dict(_tcmod.DEFAULT_EXTENDED_ORBS)
-                col_tc1, col_tc2 = st.columns([1, 1])
-                with col_tc1:
-                    tc_inc_nodes = st.checkbox("Include RAH / KET", value=False, key="tc_inc_nodes")
-                with col_tc2:
-                    tc_inc_outers = st.checkbox("Include URA / NEP / PLU", value=True, key="tc_inc_outers")
+                with m_nt:
+                    st.caption(f"Transits ({transits['timestamp_utc']}) vs Natal Planets · Rows = Transit, Cols = Natal")
+                    mat_nt = _wmod.compute_western_aspect_matrix(
+                        chart, mode="natal_transit", transits=transits,
+                        orbs=st.session_state.wa_orbs, include_nodes=w_inc_nodes, include_outers=w_inc_outers,
+                    )
+                    st.markdown(_wmod.render_aspect_matrix_html(mat_nt, corner_label="T \\ N"), unsafe_allow_html=True)
 
-                st.caption(f"Transits ({transits['timestamp_utc']}) → Natal Placidus House Cusps (ASC..XII) · Adjust orbs in **📐 Aspects → Orb Settings…**")
-                mat_tc_tab = _tcmod.compute_western_aspect_matrix(
-                    chart, mode="transit_cusp", transits=transits,
-                    orbs=st.session_state.wa_orbs, include_nodes=tc_inc_nodes, include_outers=tc_inc_outers,
-                )
-                st.markdown(_tcmod.render_aspect_matrix_html(mat_tc_tab, corner_label="Transit"), unsafe_allow_html=True)
+                with m_tt:
+                    st.caption(f"Transit ↔ Transit Self-Aspects ({transits['timestamp_utc']})")
+                    mat_tt = _wmod.compute_western_aspect_matrix(
+                        chart, mode="transit_transit", transits=transits,
+                        orbs=st.session_state.wa_orbs, include_nodes=w_inc_nodes, include_outers=w_inc_outers,
+                    )
+                    st.markdown(_wmod.render_aspect_matrix_html(mat_tt, corner_label="Transit"), unsafe_allow_html=True)
 
-                with st.expander("📋 Detailed Transit → Natal Cusp List"):
-                    t_cusps = transits["cusp_aspects"]
-                    if t_cusps:
-                        ac_rows = []
-                        for a in t_cusps:
-                            r_tag = " ℞" if a["transit_retro"] else ""
-                            ac_rows.append({
-                                "Transit Planet": f"{PLANET_SYMBOLS.get(a['transit_planet'],'')} {a['transit_planet']}{r_tag}",
-                                "Transit Pos": f"{SIGN_SYMBOLS.get(a['transit_sign'],'')} {a['transit_sign']} {a['transit_dms']}",
-                                "Aspect": f"{a['aspect_symbol']} {a['aspect_name']}",
-                                "Natal Cusp": f"House {a['house']} ({a['cusp_sign']} {a['cusp_dms']})",
-                                "Cusp Sub Lord": a["cusp_sub_lord"],
-                                "Orb": f"{a['orb']:.2f}°",
-                                "Nature": a["nature"],
-                            })
-                        st.dataframe(pd.DataFrame(ac_rows), use_container_width=True, hide_index=True)
-                    else:
-                        st.info("No major transit-to-cusp aspects within 3.0° orb on this date.")
+                with m_pc:
+                    st.caption("Natal Planets → Natal Placidus Cusps (ASC..XII)")
+                    mat_pc = _wmod.compute_western_aspect_matrix(
+                        chart, mode="planet_cusp", transits=transits,
+                        orbs=st.session_state.wa_orbs, include_nodes=w_inc_nodes, include_outers=w_inc_outers,
+                    )
+                    st.markdown(_wmod.render_aspect_matrix_html(mat_pc, corner_label="Planet"), unsafe_allow_html=True)
 
-            with sub_ttransit:
-                import importlib
-                import backend.western as _ttmod
-                if getattr(_ttmod, "MATRIX_RENDER_VERSION", 0) < 2:
-                    _ttmod = importlib.reload(_ttmod)
+                with m_pp:
+                    st.caption("Natal Planets ↔ Natal Planets")
+                    mat_pp = _wmod.compute_western_aspect_matrix(
+                        chart, mode="planet_planet", transits=transits,
+                        orbs=st.session_state.wa_orbs, include_nodes=w_inc_nodes, include_outers=w_inc_outers,
+                    )
+                    st.markdown(_wmod.render_aspect_matrix_html(mat_pp, corner_label="Planet"), unsafe_allow_html=True)
 
-                if "wa_orbs" not in st.session_state:
-                    st.session_state.wa_orbs = dict(_ttmod.DEFAULT_EXTENDED_ORBS)
-                col_tt1, col_tt2 = st.columns([1, 1])
-                with col_tt1:
-                    tt_inc_nodes = st.checkbox("Include RAH / KET", value=False, key="tt_inc_nodes")
-                with col_tt2:
-                    tt_inc_outers = st.checkbox("Include URA / NEP / PLU", value=True, key="tt_inc_outers")
-
-                st.caption(f"Live Transit-to-Transit Aspects ({transits['timestamp_utc']}) · Adjust orbs in **📐 Aspects → Orb Settings…**")
-                mat_tt = _ttmod.compute_western_aspect_matrix(
-                    chart, mode="transit_transit", transits=transits,
-                    orbs=st.session_state.wa_orbs, include_nodes=tt_inc_nodes, include_outers=tt_inc_outers,
-                )
-                st.markdown(_ttmod.render_aspect_matrix_html(mat_tt, corner_label="Transit"), unsafe_allow_html=True)
+                st.markdown("")
+                with st.expander("📋 Detailed Aspect Lists (Transit & Natal)"):
+                    det_tc, det_tn, det_np, det_nc = st.tabs([
+                        "Transit → Cusp",
+                        "Transit → Natal",
+                        "Natal P ↔ P (Kerykeion)",
+                        "Natal P → Cusp",
+                    ])
+                    with det_tc:
+                        t_cusps = transits["cusp_aspects"]
+                        if t_cusps:
+                            ac_rows = [
+                                {
+                                    "Transit Planet": f"{PLANET_SYMBOLS.get(a['transit_planet'],'')} {a['transit_planet']}{' ℞' if a['transit_retro'] else ''}",
+                                    "Transit Pos": f"{SIGN_SYMBOLS.get(a['transit_sign'],'')} {a['transit_sign']} {a['transit_dms']}",
+                                    "Aspect": f"{a['aspect_symbol']} {a['aspect_name']}",
+                                    "Natal Cusp": f"House {a['house']} ({a['cusp_sign']} {a['cusp_dms']})",
+                                    "Cusp Sub Lord": a["cusp_sub_lord"],
+                                    "Orb": f"{a['orb']:.2f}°",
+                                    "Nature": a["nature"],
+                                }
+                                for a in t_cusps
+                            ]
+                            st.dataframe(pd.DataFrame(ac_rows), use_container_width=True, hide_index=True)
+                        else:
+                            st.info("No major transit-to-cusp aspects within 3.0° orb on this date.")
+                    with det_tn:
+                        t_natal = transits["natal_aspects"]
+                        if t_natal:
+                            an_rows = [
+                                {
+                                    "Transit Planet": f"{PLANET_SYMBOLS.get(a['transit_planet'],'')} {a['transit_planet']}{' ℞' if a['transit_retro'] else ''}",
+                                    "Transit Pos": f"{SIGN_SYMBOLS.get(a['transit_sign'],'')} {a['transit_sign']} {a['transit_dms']}",
+                                    "Aspect": f"{a['aspect_symbol']} {a['aspect_name']}",
+                                    "Natal Planet": f"{PLANET_SYMBOLS.get(a['natal_planet'],'')} {a['natal_planet']} (H{a['natal_house']})",
+                                    "Natal Pos": f"{SIGN_SYMBOLS.get(a['natal_sign'],'')} {a['natal_sign']} {a['natal_dms']}",
+                                    "Orb": f"{a['orb']:.2f}°",
+                                    "Nature": a["nature"],
+                                }
+                                for a in t_natal
+                            ]
+                            st.dataframe(pd.DataFrame(an_rows), use_container_width=True, hide_index=True)
+                        else:
+                            st.info("No major transit-to-natal aspects within 3.5° orb on this date.")
+                    with det_np:
+                        aspects_list = calculate_aspects(chart, include_outers=True)
+                        if aspects_list:
+                            asp_rows = [
+                                {
+                                    "Planet 1": f"{PLANET_SYMBOLS.get(asp.body1, '')} {asp.body1}".strip(),
+                                    "Aspect": f"{asp.aspect_symbol} {asp.aspect_name}",
+                                    "Planet 2": f"{PLANET_SYMBOLS.get(asp.body2, '')} {asp.body2}".strip(),
+                                    "Angle": f"{asp.angle:.2f}°",
+                                    "Orb": f"{asp.orb:.2f}°",
+                                    "Nature": asp.nature,
+                                }
+                                for asp in aspects_list
+                            ]
+                            st.dataframe(pd.DataFrame(asp_rows), use_container_width=True, hide_index=True)
+                        else:
+                            st.info("No major aspects found within standard orb tolerances.")
+                    with det_nc:
+                        cusp_aspects = calculate_planet_to_cusp_aspects(chart, include_outers=True, orb_limit=4.0)
+                        if cusp_aspects:
+                            c_rows = [
+                                {
+                                    "Planet": f"{PLANET_SYMBOLS.get(asp['planet'], '')} {asp['planet']}".strip(),
+                                    "Planet Degree": asp["planet_dms"],
+                                    "Aspect": f"{asp['aspect_symbol']} {asp['aspect_name']}",
+                                    "House Cusp": asp["house_label"],
+                                    "Cusp Degree": asp["cusp_dms"],
+                                    "Angle": f"{asp['angle']:.2f}°",
+                                    "Orb": f"{asp['orb']:.2f}°",
+                                    "Quality": asp["nature"],
+                                }
+                                for asp in cusp_aspects
+                            ]
+                            st.dataframe(pd.DataFrame(c_rows), use_container_width=True, hide_index=True)
+                        else:
+                            st.info("No planet-to-house cusp aspects found within 4.0° orb.")
         else:
-            st.info("Enable **Current Transits (Gochar)** in the sidebar to view live transits.")
+            st.info("Enable **Gochar & Aspects (Transit + Matrix)** in the sidebar to view this hub.")
 
     # ── TAB 7: AI Predictions ─────────────────
     with tab_ai:
