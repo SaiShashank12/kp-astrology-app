@@ -901,8 +901,9 @@ else:
             with sub_hsummary:
                 st.markdown("#### 🏠 House Summary: Sub Lord's Natal vs Transit Signified Houses")
                 st.caption(
-                    f"For each house cusp's **Sub Lord**, shows the **house numbers** it signifies in the "
-                    f"**Natal chart** vs the **Transit-in-Natal-Cusps Kundali** ({transits['timestamp_utc']})."
+                    f"For each house cusp's **Sub Lord**, shows the **house numbers with 4-fold KP levels** it signifies in the "
+                    f"**Natal chart** vs the **Transit-in-Natal-Cusps Kundali** ({transits['timestamp_utc']}). "
+                    "(**A** = Star of Occupant, **B** = Occupant, **C** = Star of Lord, **D** = Lord)"
                 )
 
                 natal_ps = calculate_kp_significators(chart)["planet_significators"]
@@ -912,15 +913,15 @@ else:
                 for h in range(1, 13):
                     c_obj = chart.get_cusp(h)
                     sub_lord = c_obj.sub_lord if c_obj else ""
-                    natal_nums = sorted(natal_ps.get(sub_lord, {}).get("houses_list", []))
-                    transit_nums = sorted(transit_ps.get(sub_lord, {}).get("houses_list", []))
+                    natal_hg = sorted(natal_ps.get(sub_lord, {}).get("houses_signified", []), key=lambda x: x[0])
+                    transit_hg = sorted(transit_ps.get(sub_lord, {}).get("houses_signified", []), key=lambda x: x[0])
                     hs_rows.append({
                         "House": f"House {h}" + (" (Asc)" if h == 1 else ""),
                         "Sub Lord": sub_lord or "—",
                         "Sign": f"{SIGN_SYMBOLS.get(c_obj.sign, '')} {c_obj.sign}".strip() if c_obj else "—",
                         "Degree in Sign": c_obj.dms if c_obj else "—",
-                        "Natal Significator": ", ".join(str(n) for n in natal_nums) if natal_nums else "—",
-                        "Transit Significator": ", ".join(str(n) for n in transit_nums) if transit_nums else "—",
+                        "Natal Significator": ", ".join(f"H{hn} ({gr})" for hn, gr in natal_hg) if natal_hg else "—",
+                        "Transit Significator": ", ".join(f"H{hn} ({gr})" for hn, gr in transit_hg) if transit_hg else "—",
                     })
                 st.dataframe(pd.DataFrame(hs_rows), use_container_width=True, hide_index=True)
 
