@@ -1024,12 +1024,28 @@ else:
                         st.session_state.wa_orbs = dict(_wmod.DEFAULT_EXTENDED_ORBS)
                         st.rerun()
 
-                m_tc, m_tt, m_pc, m_pp = st.tabs([
+                m_pp, m_pc, m_tc, m_tt = st.tabs([
+                    "Planet ↔ Planet",
+                    "Planet → Cusp",
                     "Transit → Cusp",
                     "Transit ↔ Transit",
-                    "Planet → Cusp",
-                    "Planet ↔ Planet",
                 ])
+
+                with m_pp:
+                    st.caption("Natal Planets & ASC ↔ Natal Planets & ASC")
+                    mat_pp = _wmod.compute_western_aspect_matrix(
+                        chart, mode="planet_planet", transits=transits,
+                        orbs=st.session_state.wa_orbs, include_nodes=w_inc_nodes, include_outers=w_inc_outers,
+                    )
+                    st.markdown(_wmod.render_aspect_matrix_html(mat_pp, corner_label="Planet"), unsafe_allow_html=True)
+
+                with m_pc:
+                    st.caption("Natal Planets → Natal Placidus Cusps (ASC..XII)")
+                    mat_pc = _wmod.compute_western_aspect_matrix(
+                        chart, mode="planet_cusp", transits=transits,
+                        orbs=st.session_state.wa_orbs, include_nodes=w_inc_nodes, include_outers=w_inc_outers,
+                    )
+                    st.markdown(_wmod.render_aspect_matrix_html(mat_pc, corner_label="Planet"), unsafe_allow_html=True)
 
                 with m_tc:
                     st.caption(f"Transits ({transits['timestamp_utc']}) → Natal Placidus Cusps (ASC..XII)")
@@ -1046,22 +1062,6 @@ else:
                         orbs=st.session_state.wa_orbs, include_nodes=w_inc_nodes, include_outers=w_inc_outers,
                     )
                     st.markdown(_wmod.render_aspect_matrix_html(mat_tt, corner_label="Transit"), unsafe_allow_html=True)
-
-                with m_pc:
-                    st.caption("Natal Planets → Natal Placidus Cusps (ASC..XII)")
-                    mat_pc = _wmod.compute_western_aspect_matrix(
-                        chart, mode="planet_cusp", transits=transits,
-                        orbs=st.session_state.wa_orbs, include_nodes=w_inc_nodes, include_outers=w_inc_outers,
-                    )
-                    st.markdown(_wmod.render_aspect_matrix_html(mat_pc, corner_label="Planet"), unsafe_allow_html=True)
-
-                with m_pp:
-                    st.caption("Natal Planets ↔ Natal Planets")
-                    mat_pp = _wmod.compute_western_aspect_matrix(
-                        chart, mode="planet_planet", transits=transits,
-                        orbs=st.session_state.wa_orbs, include_nodes=w_inc_nodes, include_outers=w_inc_outers,
-                    )
-                    st.markdown(_wmod.render_aspect_matrix_html(mat_pp, corner_label="Planet"), unsafe_allow_html=True)
 
                 st.markdown("")
                 with st.expander("📋 Detailed Aspect Lists (Transit & Natal)"):
