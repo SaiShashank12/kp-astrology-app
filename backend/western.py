@@ -266,3 +266,272 @@ def calculate_planet_to_cusp_aspects(
 
     aspects.sort(key=lambda a: a["orb"])
     return aspects
+
+
+# ──────────────────────────────────────────────────────────────
+# Extended Western Aspects Matrix (Pro KP Software Style)
+# ──────────────────────────────────────────────────────────────
+
+ASPECT_CATEGORY_STYLES: Dict[str, Dict[str, str]] = {
+    "Very Good":   {"bg": "#2E7D32", "fg": "#FFFFFF"},
+    "Good":        {"bg": "#43A047", "fg": "#FFFFFF"},
+    "Mild Good":   {"bg": "#9EFF9E", "fg": "#183A18"},
+    "Conjunction": {"bg": "#FFF176", "fg": "#3A2E00"},
+    "Very Evil":   {"bg": "#E53935", "fg": "#FFFFFF"},
+    "Mild Evil":   {"bg": "#EF9A9A", "fg": "#4A0E0E"},
+}
+
+EXTENDED_WESTERN_ASPECTS: List[Dict[str, Any]] = [
+    {"name": "Conjunction",    "angle": 0.0,   "category": "Conjunction", "default_orb": 6.0},
+    {"name": "Sextile",        "angle": 60.0,  "category": "Very Good",   "default_orb": 4.5},
+    {"name": "Square",         "angle": 90.0,  "category": "Very Evil",   "default_orb": 5.5},
+    {"name": "Trine",          "angle": 120.0, "category": "Very Good",   "default_orb": 6.0},
+    {"name": "Opposition",     "angle": 180.0, "category": "Very Evil",   "default_orb": 6.0},
+    {"name": "Quincunx",       "angle": 150.0, "category": "Very Evil",   "default_orb": 3.0},
+    {"name": "Bi-quintile",    "angle": 144.0, "category": "Very Good",   "default_orb": 2.5},
+    {"name": "Quintile",       "angle": 72.0,  "category": "Good",        "default_orb": 2.5},
+    {"name": "Tredecile",      "angle": 108.0, "category": "Good",        "default_orb": 2.0},
+    {"name": "Semi-Square",    "angle": 45.0,  "category": "Mild Evil",   "default_orb": 2.5},
+    {"name": "Sesquiquadrate", "angle": 135.0, "category": "Mild Evil",   "default_orb": 2.5},
+    {"name": "Semi-sextile",   "angle": 30.0,  "category": "Mild Good",   "default_orb": 2.5},
+    {"name": "Semi-quintile",  "angle": 36.0,  "category": "Mild Good",   "default_orb": 2.0},
+    {"name": "Vigintile",      "angle": 18.0,  "category": "Mild Good",   "default_orb": 1.5},
+]
+
+DEFAULT_EXTENDED_ORBS: Dict[str, float] = {
+    a["name"]: a["default_orb"] for a in EXTENDED_WESTERN_ASPECTS
+}
+
+ROMAN_CUSPS = ["ASC", "II", "III", "IV", "V", "VI", "VII", "VIII", "IX", "X", "XI", "XII"]
+
+PLANET_SHORT_LABELS: Dict[str, str] = {
+    "Sun": "SUN",
+    "Moon": "MON",
+    "Mars": "MAR",
+    "Mercury": "MER",
+    "Jupiter": "JUP",
+    "Venus": "VEN",
+    "Saturn": "SAT",
+    "Uranus": "URA",
+    "Neptune": "NEP",
+    "Pluto": "PLU",
+    "Rahu": "RAH",
+    "Ketu": "KET",
+}
+
+MATRIX_PLANET_ORDER = [
+    "Sun", "Moon", "Mars", "Mercury", "Jupiter",
+    "Venus", "Saturn", "Uranus", "Neptune", "Pluto",
+]
+
+
+def _extract_body_positions(
+    chart: KPChart,
+    include_nodes: bool = False,
+    include_outers: bool = True,
+) -> List[Tuple[str, float]]:
+    """Return ordered (short_label, longitude) pairs from a KPChart."""
+    pos_map = {p.name: p.longitude for p in chart.planets}
+    if include_outers and hasattr(chart, "outer_planets"):
+        for op in chart.outer_planets:
+            pos_map[op.name] = op.longitude
+
+    order = list(MATRIX_PLANET_ORDER)
+    if include_nodes:
+        order.extend(["Rahu", "Ketu"])
+
+    return [(PLANET_SHORT_LABELS[name], pos_map[name] % 360.0) for name in order if name in pos_map]
+
+
+def build_extended_aspect_matrix(
+    row_bodies: List[Tuple[str, float]],
+    col_bodies: List[Tuple[str, float]],
+    orbs: Optional[Dict[str, float]] = None,
+    mask_diagonal: bool = False,
+) -> Dict[str, Any]:
+    """
+    Build a full directed (0°–360°) aspect matrix matching professional KP software.
+
+    Every cell contains:
+      - angle: (col_lon - row_lon) % 360.0 rounded to 2 decimals
+      - aspect: matched aspect name or None
+      - category: one of Very Good / Good / Mild Good / Conjunction / Very Evil / Mild Evil or None
+      - orb: deviation from exact angle (or None)
+      - bg / fg: cell color styling
+    """
+    orb_cfg = dict(DEFAULT_EXTENDED_ORBS)
+    if orbs:
+        orb_cfg.update(orbs)
+
+    # Sort aspects by tightest match priority (major aspects checked consistently by smallest orb)
+    rows_out: List[Dict[str, Any]] = []
+    for r_idx, (r_label, r_lon) in enumerate(row_bodies):
+        cells = []
+        for c_idx, (c_label, c_lon) in enumerate(col_bodies):
+            if mask_diagonal and r_label == c_label and r_idx == c_idx:
+                cells.append({
+                    "angle": None,
+                    "aspect": None,
+                    "category": None,
+                    "orb": None,
+                    "bg": "#F5F2EE",
+                    "fg": "#8D857B",
+                    "is_diag": True,
+                })
+                continue
+
+            directed = (c_lon - r_lon) % 360.0
+            sep = min(directed, 360.0 - directed)
+
+            best_match = None
+            best_orb = 999.0
+            for asp in EXTENDED_WESTERN_ASPECTS:
+                allowed = orb_cfg.get(asp["name"], asp["default_orb"])
+                if allowed <= 0:
+                    continue
+                orb = abs(sep - asp["angle"])
+                if orb <= allowed and orb < best_orb:
+                    best_orb = orb
+                    best_match = asp
+
+            if best_match is not None:
+                style = ASPECT_CATEGORY_STYLES[best_match["category"]]
+                cells.append({
+                    "angle": round(directed, 2),
+                    "aspect": best_match["name"],
+                    "category": best_match["category"],
+                    "orb": round(best_orb, 2),
+                    "bg": style["bg"],
+                    "fg": style["fg"],
+                    "is_diag": False,
+                })
+            else:
+                cells.append({
+                    "angle": round(directed, 2),
+                    "aspect": None,
+                    "category": None,
+                    "orb": None,
+                    "bg": "#FFFFFF",
+                    "fg": "#2C241E",
+                    "is_diag": False,
+                })
+
+        rows_out.append({"label": r_label, "cells": cells})
+
+    return {
+        "columns": [c_label for c_label, _ in col_bodies],
+        "rows": rows_out,
+    }
+
+
+def compute_western_aspect_matrix(
+    chart: KPChart,
+    mode: str = "planet_cusp",
+    transits: Optional[Dict[str, Any]] = None,
+    orbs: Optional[Dict[str, float]] = None,
+    include_nodes: bool = False,
+    include_outers: bool = True,
+) -> Dict[str, Any]:
+    """
+    Convenience wrapper for the 4 professional Western Aspects matrix views:
+      - "planet_planet" : Natal Planets ↔ Natal Planets
+      - "planet_cusp"   : Natal Planets → Natal House Cusps (ASC..XII)
+      - "transit_cusp"  : Transit Planets → Natal House Cusps (ASC..XII)
+      - "natal_transit" : Transit Planets vs Natal Planets
+    """
+    natal_bodies = _extract_body_positions(chart, include_nodes=include_nodes, include_outers=include_outers)
+    cusp_bodies = [
+        (ROMAN_CUSPS[c.house - 1], c.longitude % 360.0)
+        for c in sorted(chart.cusps, key=lambda c: c.house)
+        if 1 <= c.house <= 12
+    ]
+
+    if mode == "planet_planet":
+        return build_extended_aspect_matrix(natal_bodies, natal_bodies, orbs=orbs, mask_diagonal=True)
+    if mode == "planet_cusp":
+        return build_extended_aspect_matrix(natal_bodies, cusp_bodies, orbs=orbs, mask_diagonal=False)
+
+    # Transit-based modes
+    if transits is None:
+        from backend.kp_calculator import calculate_current_transits
+        transits = calculate_current_transits(chart)
+
+    t_pos_map = {p.name: p.longitude for p in transits["planets"]}
+    if include_outers:
+        for op in transits.get("outer_planets", []):
+            t_pos_map[op.name] = op.longitude
+    order = list(MATRIX_PLANET_ORDER) + (["Rahu", "Ketu"] if include_nodes else [])
+    transit_bodies = [(PLANET_SHORT_LABELS[n], t_pos_map[n] % 360.0) for n in order if n in t_pos_map]
+
+    if mode == "transit_cusp":
+        return build_extended_aspect_matrix(transit_bodies, cusp_bodies, orbs=orbs, mask_diagonal=False)
+    if mode == "natal_transit":
+        return build_extended_aspect_matrix(transit_bodies, natal_bodies, orbs=orbs, mask_diagonal=False)
+
+    raise ValueError(f"Unknown matrix mode: {mode}")
+
+
+def render_aspect_matrix_html(matrix_data: Dict[str, Any], corner_label: str = "Planet") -> str:
+    """
+    Render the extended Western Aspects matrix as a crisp, self-contained HTML table
+    styled with the 6-tier KP color coding and directed degree readouts in every cell.
+    """
+    legend_order = ["Very Good", "Good", "Mild Good", "Conjunction", "Very Evil", "Mild Evil"]
+    legend_pills = "".join(
+        f"<span style='display:inline-block;background:{ASPECT_CATEGORY_STYLES[cat]['bg']};"
+        f"color:{ASPECT_CATEGORY_STYLES[cat]['fg']};font-weight:700;font-size:12px;"
+        f"padding:3px 10px;border-radius:4px;margin-right:6px;margin-bottom:4px;'>{cat}</span>"
+        for cat in legend_order
+    )
+
+    th_cells = "".join(
+        f"<th style='background:#F6E5D4;color:#3E2A1A;border:1px solid #DFCBB8;"
+        f"padding:7px 6px;font-size:12px;font-weight:700;text-align:center;min-width:68px;'>{col}</th>"
+        for col in matrix_data["columns"]
+    )
+    header_html = (
+        f"<tr><th style='background:#F6E5D4;color:#3E2A1A;border:1px solid #DFCBB8;"
+        f"padding:7px 10px;font-size:12px;font-weight:700;text-align:left;position:sticky;left:0;z-index:2;'>{corner_label}</th>"
+        f"{th_cells}</tr>"
+    )
+
+    body_rows = []
+    for row in matrix_data["rows"]:
+        tds = []
+        for cell in row["cells"]:
+            if cell["is_diag"]:
+                tds.append(
+                    f"<td style='background:{cell['bg']};color:{cell['fg']};border:1px solid #E5D6C8;"
+                    f"text-align:center;vertical-align:middle;padding:6px 4px;font-size:12px;'>—</td>"
+                )
+            elif cell["aspect"]:
+                ang_str = f"{cell['angle']:.2f}".rstrip("0").rstrip(".") + "°"
+                tds.append(
+                    f"<td title='{cell['aspect']} (orb {cell['orb']:.2f}°)' "
+                    f"style='background:{cell['bg']};color:{cell['fg']};border:1px solid #E5D6C8;"
+                    f"text-align:center;vertical-align:middle;padding:5px 4px;line-height:1.25;'>"
+                    f"<div style='font-size:12px;font-weight:600;'>{ang_str}</div>"
+                    f"<div style='font-size:10.5px;font-weight:600;white-space:nowrap;'>{cell['aspect']}</div></td>"
+                )
+            else:
+                ang_str = f"{cell['angle']:.2f}".rstrip("0").rstrip(".") + "°"
+                tds.append(
+                    f"<td style='background:{cell['bg']};color:{cell['fg']};border:1px solid #E5D6C8;"
+                    f"text-align:center;vertical-align:middle;padding:6px 4px;font-size:12px;'>{ang_str}</td>"
+                )
+        row_html = (
+            f"<tr><td style='background:#FFF9F2;color:#23180F;border:1px solid #DFCBB8;"
+            f"font-weight:700;font-size:12.5px;padding:6px 10px;text-align:center;position:sticky;left:0;z-index:1;'>{row['label']}</td>"
+            f"{''.join(tds)}</tr>"
+        )
+        body_rows.append(row_html)
+
+    return (
+        "<div style='background:#FFFFFF;border-radius:10px;padding:12px;border:1px solid #DFCBB8;'>"
+        f"<div style='margin-bottom:8px;'>{legend_pills}</div>"
+        "<div style='overflow-x:auto;'>"
+        "<table style='border-collapse:collapse;width:100%;font-family:-apple-system,BlinkMacSystemFont,\"Segoe UI\",sans-serif;'>"
+        f"<thead>{header_html}</thead>"
+        f"<tbody>{''.join(body_rows)}</tbody>"
+        "</table></div></div>"
+    )
