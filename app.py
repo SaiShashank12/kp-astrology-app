@@ -600,11 +600,116 @@ else:
         if show_dasha:
             st.markdown("### 🌀 Vimshottari Dasha Timeline")
             today_date = datetime.date.today()
-            tab_maha, tab_antar, tab_prat = st.tabs([
+            tab_unified, tab_maha, tab_antar, tab_prat = st.tabs([
+                "🌟 Unified View",
                 "Mahadasha (Major)",
                 "Antardasha (Sub)",
                 "Pratyantardasha (Sub-Sub)",
             ])
+
+            with tab_unified:
+                cur_m, cur_a, cur_p = find_current_dasha(chart.dashas, today_date)
+
+                # Active Triad progress cards
+                u_cols = st.columns(3)
+                triad_cards = [
+                    ("Mahadasha (Major)", cur_m, cur_m.planet if cur_m else "—"),
+                    ("Antardasha (Sub)", cur_a, cur_a.planet.split(" / ")[1] if (cur_a and " / " in cur_a.planet) else "—"),
+                    ("Pratyantardasha (Sub-Sub)", cur_p, cur_p.planet.split(" / ")[2] if (cur_p and " / " in cur_p.planet) else "—"),
+                ]
+                for ucol, (lvl_lbl, d_obj, lord_n) in zip(u_cols, triad_cards):
+                    with ucol:
+                        if d_obj:
+                            ds = datetime.datetime.strptime(d_obj.start_date, "%d-%m-%Y").date()
+                            de = datetime.datetime.strptime(d_obj.end_date, "%d-%m-%Y").date()
+                            total_d = max(1, (de - ds).days)
+                            elapsed_d = min(total_d, max(0, (today_date - ds).days))
+                            rem_d = max(0, (de - today_date).days)
+                            pct = elapsed_d / total_d
+                            ucol.markdown(
+                                f"""
+                                <div class="metric-box" style="margin-bottom:0.35rem;">
+                                    <div class="metric-label">{lvl_lbl}</div>
+                                    <div class="metric-value">{PLANET_SYMBOLS.get(lord_n,'')} {lord_n}</div>
+                                    <div class="metric-label" style="margin-top:0.2rem;">{d_obj.start_date} → {d_obj.end_date} · {rem_d}d left</div>
+                                </div>
+                                """,
+                                unsafe_allow_html=True,
+                            )
+                            st.progress(pct, text=f"{pct*100:.0f}% complete")
+                        else:
+                            ucol.markdown(
+                                f"""
+                                <div class="metric-box">
+                                    <div class="metric-label">{lvl_lbl}</div>
+                                    <div class="metric-value">—</div>
+                                </div>
+                                """,
+                                unsafe_allow_html=True,
+                            )
+
+                st.markdown("")
+                unified_scope = st.radio(
+                    "Show Periods:",
+                    ["Active & Nearby (±1 yr)", "Current Mahadasha", "All Periods"],
+                    horizontal=True,
+                    key="dasha_unified_scope",
+                )
+
+                active_maha_name = cur_m.planet if cur_m else ""
+                unified_items = []
+                for d in chart.dashas:
+                    start = datetime.datetime.strptime(d.start_date, "%d-%m-%Y").date()
+                    end   = datetime.datetime.strptime(d.end_date,   "%d-%m-%Y").date()
+                    is_cur = start <= today_date <= end
+                    parts = d.planet.split(" / ")
+                    maha_n = parts[0]
+                    antar_n = parts[1] if len(parts) > 1 else ""
+                    prat_n = parts[2] if len(parts) > 2 else ""
+
+                    if unified_scope == "Active & Nearby (±1 yr)":
+                        in_window = is_cur or (
+                            start <= today_date + datetime.timedelta(days=365)
+                            and end >= today_date - datetime.timedelta(days=365)
+                        )
+                        if not in_window:
+                            continue
+                    elif unified_scope == "Current Mahadasha":
+                        if active_maha_name and maha_n != active_maha_name:
+                            continue
+
+                    days_len = (end - start).days
+                    if d.level == 1:
+                        lvl_tag = "1 · Maha"
+                        dur_str = f"{days_len / 365.25:.1f} yrs"
+                    elif d.level == 2:
+                        lvl_tag = "2 · Antar"
+                        dur_str = f"{days_len / 30.44:.1f} mos"
+                    else:
+                        lvl_tag = "3 · Prat"
+                        dur_str = f"{days_len} days"
+
+                    unified_items.append((
+                        start,
+                        d.level,
+                        {
+                            "Level": lvl_tag,
+                            "Mahadasha": f"{PLANET_SYMBOLS.get(maha_n,'')} {maha_n}",
+                            "Antardasha": f"{PLANET_SYMBOLS.get(antar_n,'')} {antar_n}" if antar_n else "—",
+                            "Pratyantardasha": f"{PLANET_SYMBOLS.get(prat_n,'')} {prat_n}" if prat_n else "—",
+                            "Start": d.start_date,
+                            "End": d.end_date,
+                            "Duration": dur_str,
+                            "Status": "🟢 ACTIVE NOW" if is_cur else ("⏳ Upcoming" if start > today_date else "✅ Past"),
+                        },
+                    ))
+
+                unified_items.sort(key=lambda item: (item[0], item[1]))
+                unified_rows = [row for _, _, row in unified_items]
+                if unified_rows:
+                    st.dataframe(pd.DataFrame(unified_rows), use_container_width=True, hide_index=True)
+                else:
+                    st.info("No Dasha periods match the selected range.")
 
             with tab_maha:
                 maha_rows = []
