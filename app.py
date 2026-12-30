@@ -1024,9 +1024,8 @@ else:
                         st.session_state.wa_orbs = dict(_wmod.DEFAULT_EXTENDED_ORBS)
                         st.rerun()
 
-                m_tc, m_nt, m_tt, m_pc, m_pp = st.tabs([
+                m_tc, m_tt, m_pc, m_pp = st.tabs([
                     "Transit → Cusp",
-                    "Natal vs Transit",
                     "Transit ↔ Transit",
                     "Planet → Cusp",
                     "Planet ↔ Planet",
@@ -1039,14 +1038,6 @@ else:
                         orbs=st.session_state.wa_orbs, include_nodes=w_inc_nodes, include_outers=w_inc_outers,
                     )
                     st.markdown(_wmod.render_aspect_matrix_html(mat_tc, corner_label="Transit"), unsafe_allow_html=True)
-
-                with m_nt:
-                    st.caption(f"Transits ({transits['timestamp_utc']}) vs Natal Planets · Rows = Transit, Cols = Natal")
-                    mat_nt = _wmod.compute_western_aspect_matrix(
-                        chart, mode="natal_transit", transits=transits,
-                        orbs=st.session_state.wa_orbs, include_nodes=w_inc_nodes, include_outers=w_inc_outers,
-                    )
-                    st.markdown(_wmod.render_aspect_matrix_html(mat_nt, corner_label="T \\ N"), unsafe_allow_html=True)
 
                 with m_tt:
                     st.caption(f"Transit ↔ Transit Self-Aspects ({transits['timestamp_utc']})")
