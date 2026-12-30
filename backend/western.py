@@ -272,6 +272,8 @@ def calculate_planet_to_cusp_aspects(
 # Extended Western Aspects Matrix (Pro KP Software Style)
 # ──────────────────────────────────────────────────────────────
 
+MATRIX_RENDER_VERSION = 2
+
 ASPECT_CATEGORY_STYLES: Dict[str, Dict[str, str]] = {
     "Very Good":   {"bg": "#2E7D32", "fg": "#FFFFFF"},
     "Good":        {"bg": "#43A047", "fg": "#FFFFFF"},
@@ -467,6 +469,8 @@ def compute_western_aspect_matrix(
         return build_extended_aspect_matrix(transit_bodies, cusp_bodies, orbs=orbs, mask_diagonal=False)
     if mode == "natal_transit":
         return build_extended_aspect_matrix(transit_bodies, natal_bodies, orbs=orbs, mask_diagonal=False)
+    if mode == "transit_transit":
+        return build_extended_aspect_matrix(transit_bodies, transit_bodies, orbs=orbs, mask_diagonal=True)
 
     raise ValueError(f"Unknown matrix mode: {mode}")
 
@@ -512,9 +516,9 @@ def render_aspect_matrix_html(matrix_data: Dict[str, Any], corner_label: str = "
                 tds.append(
                     f"<td title='{cell['aspect']} (orb {cell['orb']:.2f}°)' "
                     f"style='background:{cell['bg']};color:{cell['fg']};border:1px solid #E5D6C8;"
-                    f"text-align:center;vertical-align:middle;padding:4px 2px;line-height:1.15;overflow-wrap:anywhere;'>"
+                    f"text-align:center;vertical-align:middle;padding:4px 1px;line-height:1.15;overflow:hidden;'>"
                     f"<div style='font-size:11px;font-weight:700;'>{ang_str}</div>"
-                    f"<div style='font-size:9px;font-weight:600;letter-spacing:-0.15px;'>{cell['aspect']}</div></td>"
+                    f"<div style='font-size:8.5px;font-weight:600;letter-spacing:-0.2px;'>{cell['aspect']}</div></td>"
                 )
             else:
                 ang_str = f"{cell['angle']:.2f}".rstrip("0").rstrip(".") + "°"

@@ -394,7 +394,7 @@ else:
         if show_western:
             import importlib
             import backend.western as _wmod
-            if not hasattr(_wmod, "compute_western_aspect_matrix"):
+            if getattr(_wmod, "MATRIX_RENDER_VERSION", 0) < 2:
                 _wmod = importlib.reload(_wmod)
 
             st.markdown("### 📐 Western Aspects")
@@ -909,12 +909,13 @@ else:
                     )
 
             st.markdown("")
-            sub_tkundali, sub_tpos, sub_tsignif, sub_tnatal, sub_tcusp = st.tabs([
+            sub_tkundali, sub_tpos, sub_tsignif, sub_tnatal, sub_tcusp, sub_ttransit = st.tabs([
                 "💎 Transit Kundali",
                 "🪐 Transit Positions",
                 "👑 Dasha × Transit",
                 "📐 Transit → Natal Planets",
                 "🏠 Transit → Natal Cusps",
+                "🌐 Transit ↔ Transit",
             ])
 
             with sub_tkundali:
@@ -1112,10 +1113,11 @@ else:
             with sub_tnatal:
                 import importlib
                 import backend.western as _twmod
-                if not hasattr(_twmod, "compute_western_aspect_matrix"):
+                if getattr(_twmod, "MATRIX_RENDER_VERSION", 0) < 2:
                     _twmod = importlib.reload(_twmod)
 
-                _t_orbs = st.session_state.get("wa_orbs", dict(_twmod.DEFAULT_EXTENDED_ORBS))
+                if "wa_orbs" not in st.session_state:
+                    st.session_state.wa_orbs = dict(_twmod.DEFAULT_EXTENDED_ORBS)
                 col_tn1, col_tn2 = st.columns([1, 1])
                 with col_tn1:
                     tn_inc_nodes = st.checkbox("Include RAH / KET", value=False, key="tn_inc_nodes")
@@ -1125,7 +1127,7 @@ else:
                 st.caption(f"Transits ({transits['timestamp_utc']}) vs Natal Planets · Rows = Transit, Cols = Natal · Adjust orbs in **📐 Aspects → Orb Settings…**")
                 mat_tn = _twmod.compute_western_aspect_matrix(
                     chart, mode="natal_transit", transits=transits,
-                    orbs=_t_orbs, include_nodes=tn_inc_nodes, include_outers=tn_inc_outers,
+                    orbs=st.session_state.wa_orbs, include_nodes=tn_inc_nodes, include_outers=tn_inc_outers,
                 )
                 st.markdown(_twmod.render_aspect_matrix_html(mat_tn, corner_label="T \\ N"), unsafe_allow_html=True)
 
@@ -1151,10 +1153,11 @@ else:
             with sub_tcusp:
                 import importlib
                 import backend.western as _tcmod
-                if not hasattr(_tcmod, "compute_western_aspect_matrix"):
+                if getattr(_tcmod, "MATRIX_RENDER_VERSION", 0) < 2:
                     _tcmod = importlib.reload(_tcmod)
 
-                _t_orbs = st.session_state.get("wa_orbs", dict(_tcmod.DEFAULT_EXTENDED_ORBS))
+                if "wa_orbs" not in st.session_state:
+                    st.session_state.wa_orbs = dict(_tcmod.DEFAULT_EXTENDED_ORBS)
                 col_tc1, col_tc2 = st.columns([1, 1])
                 with col_tc1:
                     tc_inc_nodes = st.checkbox("Include RAH / KET", value=False, key="tc_inc_nodes")
@@ -1164,7 +1167,7 @@ else:
                 st.caption(f"Transits ({transits['timestamp_utc']}) → Natal Placidus House Cusps (ASC..XII) · Adjust orbs in **📐 Aspects → Orb Settings…**")
                 mat_tc_tab = _tcmod.compute_western_aspect_matrix(
                     chart, mode="transit_cusp", transits=transits,
-                    orbs=_t_orbs, include_nodes=tc_inc_nodes, include_outers=tc_inc_outers,
+                    orbs=st.session_state.wa_orbs, include_nodes=tc_inc_nodes, include_outers=tc_inc_outers,
                 )
                 st.markdown(_tcmod.render_aspect_matrix_html(mat_tc_tab, corner_label="Transit"), unsafe_allow_html=True)
 
@@ -1186,6 +1189,27 @@ else:
                         st.dataframe(pd.DataFrame(ac_rows), use_container_width=True, hide_index=True)
                     else:
                         st.info("No major transit-to-cusp aspects within 3.0° orb on this date.")
+
+            with sub_ttransit:
+                import importlib
+                import backend.western as _ttmod
+                if getattr(_ttmod, "MATRIX_RENDER_VERSION", 0) < 2:
+                    _ttmod = importlib.reload(_ttmod)
+
+                if "wa_orbs" not in st.session_state:
+                    st.session_state.wa_orbs = dict(_ttmod.DEFAULT_EXTENDED_ORBS)
+                col_tt1, col_tt2 = st.columns([1, 1])
+                with col_tt1:
+                    tt_inc_nodes = st.checkbox("Include RAH / KET", value=False, key="tt_inc_nodes")
+                with col_tt2:
+                    tt_inc_outers = st.checkbox("Include URA / NEP / PLU", value=True, key="tt_inc_outers")
+
+                st.caption(f"Live Transit-to-Transit Aspects ({transits['timestamp_utc']}) · Adjust orbs in **📐 Aspects → Orb Settings…**")
+                mat_tt = _ttmod.compute_western_aspect_matrix(
+                    chart, mode="transit_transit", transits=transits,
+                    orbs=st.session_state.wa_orbs, include_nodes=tt_inc_nodes, include_outers=tt_inc_outers,
+                )
+                st.markdown(_ttmod.render_aspect_matrix_html(mat_tt, corner_label="Transit"), unsafe_allow_html=True)
         else:
             st.info("Enable **Current Transits (Gochar)** in the sidebar to view live transits.")
 
