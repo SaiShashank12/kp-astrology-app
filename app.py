@@ -900,15 +900,32 @@ else:
                     st.dataframe(pd.DataFrame(tk_hsrows), use_container_width=True, hide_index=True)
 
             with sub_hsummary:
-                st.markdown("#### 🏠 House Summary: Sub Lord's Natal vs Transit Signified Houses")
-                st.caption(
-                    f"For each house cusp's **Sub Lord**, shows the **house numbers with 4-fold KP levels** it signifies in the "
-                    f"**Natal chart** vs the **Transit-in-Natal-Cusps Kundali** ({transits['timestamp_utc']}). "
-                    "(**A** = Star of Occupant, **B** = Occupant, **C** = Star of Lord, **D** = Lord)"
+                st.markdown("#### 🏠 House Summary: Sub Lord's Natal vs Transit vs Future Significators")
+                col_fdate, col_fnote = st.columns([1, 2.2])
+                with col_fdate:
+                    future_date = st.date_input(
+                        "🔮 Future Transit Date (12:00 UTC):",
+                        value=datetime.date.today() + datetime.timedelta(days=30),
+                        key="house_summary_future_date",
+                    )
+                future_dt = datetime.datetime(
+                    future_date.year, future_date.month, future_date.day,
+                    12, 0, tzinfo=datetime.timezone.utc,
                 )
+                future_transits = calculate_current_transits(chart, target_dt_utc=future_dt)
+                future_chart = build_transit_in_natal_chart(chart, future_transits)
+                future_ps = calculate_kp_significators(future_chart)["planet_significators"]
+
+                with col_fnote:
+                    st.caption(
+                        f"For each house cusp's **Sub Lord**, shows the **house numbers with 4-fold KP levels** it signifies in:\n"
+                        f"**Natal** · **Transit** (`{transits['timestamp_utc']}`) · **Future** (`{future_date.strftime('%d-%m-%Y')} 12:00 UTC`)\n"
+                        "(**A** = Star of Occupant, **B** = Occupant, **C** = Star of Lord, **D** = Lord)"
+                    )
 
                 natal_ps = calculate_kp_significators(chart)["planet_significators"]
                 transit_ps = tk_sig["planet_significators"]
+                future_col_label = f"Future ({future_date.strftime('%d-%m-%Y')})"
 
                 hs_rows = []
                 for h in range(1, 13):
@@ -916,6 +933,7 @@ else:
                     sub_lord = c_obj.sub_lord if c_obj else ""
                     natal_hg = sorted(natal_ps.get(sub_lord, {}).get("houses_signified", []), key=lambda x: x[0])
                     transit_hg = sorted(transit_ps.get(sub_lord, {}).get("houses_signified", []), key=lambda x: x[0])
+                    future_hg = sorted(future_ps.get(sub_lord, {}).get("houses_signified", []), key=lambda x: x[0])
                     hs_rows.append({
                         "House": f"House {h}" + (" (Asc)" if h == 1 else ""),
                         "Sub Lord": sub_lord or "—",
@@ -923,6 +941,7 @@ else:
                         "Degree in Sign": c_obj.dms if c_obj else "—",
                         "Natal Significator": ", ".join(f"{hn} ({gr})" for hn, gr in natal_hg) if natal_hg else "—",
                         "Transit Significator": ", ".join(f"{hn} ({gr})" for hn, gr in transit_hg) if transit_hg else "—",
+                        future_col_label: ", ".join(f"{hn} ({gr})" for hn, gr in future_hg) if future_hg else "—",
                     })
                 st.dataframe(pd.DataFrame(hs_rows), use_container_width=True, hide_index=True)
 
@@ -989,6 +1008,7 @@ else:
                     sl = c_obj.sub_lord if c_obj else ""
                     nhg = sorted(natal_ps.get(sl, {}).get("houses_signified", []), key=lambda x: x[0])
                     thg = sorted(transit_ps.get(sl, {}).get("houses_signified", []), key=lambda x: x[0])
+                    fhg = sorted(future_ps.get(sl, {}).get("houses_signified", []), key=lambda x: x[0])
                     n_set = {hn for hn, _ in nhg}
                     t_set = {hn for hn, _ in thg}
                     overlap = sorted(n_set & t_set)
@@ -1000,7 +1020,7 @@ else:
                         tier = ("⚡ ACTIVE", "#66BB6A2B", "#A5D6A7", "#66BB6A")
                     else:
                         tier = ("○ MILD", "#78909C22", "#B0BEC5", "#546E7A")
-                    _card_payloads.append((h, c_obj, sl, nhg, thg, overlap, is_dasha_sl, tier))
+                    _card_payloads.append((h, c_obj, sl, nhg, thg, fhg, overlap, is_dasha_sl, tier))
 
                 # Top summary KPI strip
                 k1, k2, k3 = st.columns(3)
@@ -1059,7 +1079,7 @@ else:
                 for i in range(0, len(_card_payloads), 2):
                     gcols = st.columns(2)
                     for gcol, item in zip(gcols, _card_payloads[i:i + 2]):
-                        h, c_obj, sl, nhg, thg, overlap, is_dasha_sl, (t_txt, t_bg, t_fg, t_bd) = item
+                        h, c_obj, sl, nhg, thg, fhg, overlap, is_dasha_sl, (t_txt, t_bg, t_fg, t_bd) = item
                         theme_title, theme_sub = _house_themes.get(h, (f"House {h}", ""))
                         sign_txt = f"{SIGN_SYMBOLS.get(c_obj.sign,'')} {c_obj.sign}" if c_obj else "—"
                         dms_txt = c_obj.dms if c_obj else "—"
@@ -1075,6 +1095,7 @@ else:
                         ov_set = set(overlap)
                         n_chips = _render_chips(nhg, ov_set)
                         t_chips = _render_chips(thg, ov_set)
+                        f_chips = _render_chips(fhg, ov_set)
                         ov_line = (
                             f"<span style='color:#81C784;font-weight:700;'>✨ Confirmed Overlap: {', '.join(str(x) for x in overlap)}</span>"
                             if overlap else "<span style='color:#7E85A8;'>No direct Natal ∩ Transit overlap</span>"
@@ -1099,9 +1120,12 @@ else:
                             f"<div style='display:flex;align-items:flex-start;gap:8px;margin-bottom:5px;'>"
                             f"<div style='width:58px;flex-shrink:0;font-size:0.68rem;font-weight:700;color:#9EA4C8;padding-top:4px;letter-spacing:0.4px;'>NATAL</div>"
                             f"<div style='flex:1;'>{n_chips}</div></div>"
-                            f"<div style='display:flex;align-items:flex-start;gap:8px;margin-bottom:8px;'>"
+                            f"<div style='display:flex;align-items:flex-start;gap:8px;margin-bottom:5px;'>"
                             f"<div style='width:58px;flex-shrink:0;font-size:0.68rem;font-weight:700;color:#4DD0E1;padding-top:4px;letter-spacing:0.4px;'>TRANSIT</div>"
                             f"<div style='flex:1;'>{t_chips}</div></div>"
+                            f"<div style='display:flex;align-items:flex-start;gap:8px;margin-bottom:8px;'>"
+                            f"<div style='width:58px;flex-shrink:0;font-size:0.68rem;font-weight:700;color:#CE93D8;padding-top:4px;letter-spacing:0.4px;'>FUTURE</div>"
+                            f"<div style='flex:1;'>{f_chips}</div></div>"
                             f"<div style='border-top:1px solid #232742;padding-top:6px;font-size:0.74rem;display:flex;justify-content:space-between;'>"
                             f"<div>{ov_line}</div>"
                             f"<div style='color:#7E85A8;'>{len(overlap)}/{len({hn for hn,_ in nhg}) or 1} match</div></div></div>"
