@@ -993,7 +993,7 @@ else:
             with sub_matrix:
                 import importlib
                 import backend.western as _wmod
-                if getattr(_wmod, "MATRIX_RENDER_VERSION", 0) < 2:
+                if getattr(_wmod, "MATRIX_RENDER_VERSION", 0) < 3:
                     _wmod = importlib.reload(_wmod)
 
                 col_wnodes, col_wouters = st.columns([1, 1])

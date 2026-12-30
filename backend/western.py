@@ -272,7 +272,7 @@ def calculate_planet_to_cusp_aspects(
 # Extended Western Aspects Matrix (Pro KP Software Style)
 # ──────────────────────────────────────────────────────────────
 
-MATRIX_RENDER_VERSION = 2
+MATRIX_RENDER_VERSION = 3
 
 ASPECT_CATEGORY_STYLES: Dict[str, Dict[str, str]] = {
     "Very Good":   {"bg": "#2E7D32", "fg": "#FFFFFF"},
@@ -449,7 +449,8 @@ def compute_western_aspect_matrix(
     ]
 
     if mode == "planet_planet":
-        return build_extended_aspect_matrix(natal_bodies, natal_bodies, orbs=orbs, mask_diagonal=True)
+        pp_bodies = list(natal_bodies) + [("ASC", chart.lagna_longitude % 360.0)]
+        return build_extended_aspect_matrix(pp_bodies, pp_bodies, orbs=orbs, mask_diagonal=True)
     if mode == "planet_cusp":
         return build_extended_aspect_matrix(natal_bodies, cusp_bodies, orbs=orbs, mask_diagonal=False)
 
