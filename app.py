@@ -61,7 +61,7 @@ if "qa_output" not in st.session_state:
 st.markdown("""
 <style>
     .stApp { background-color: #0F0F1E; }
-    .block-container { padding-top: 1rem; }
+    .block-container { padding-top: 1rem; padding-left: 1.5rem; padding-right: 1.5rem; max-width: 100%; }
 
     .kp-card {
         background: linear-gradient(135deg, #1A1A2E 0%, #16213E 100%);

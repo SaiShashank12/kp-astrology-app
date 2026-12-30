@@ -484,14 +484,17 @@ def render_aspect_matrix_html(matrix_data: Dict[str, Any], corner_label: str = "
         for cat in legend_order
     )
 
+    n_cols = len(matrix_data["columns"])
+    col_pct = round(94.5 / max(1, n_cols), 2)
+
     th_cells = "".join(
         f"<th style='background:#F6E5D4;color:#3E2A1A;border:1px solid #DFCBB8;"
-        f"padding:7px 6px;font-size:12px;font-weight:700;text-align:center;min-width:68px;'>{col}</th>"
+        f"padding:6px 2px;font-size:11.5px;font-weight:700;text-align:center;width:{col_pct}%;'>{col}</th>"
         for col in matrix_data["columns"]
     )
     header_html = (
         f"<tr><th style='background:#F6E5D4;color:#3E2A1A;border:1px solid #DFCBB8;"
-        f"padding:7px 10px;font-size:12px;font-weight:700;text-align:left;position:sticky;left:0;z-index:2;'>{corner_label}</th>"
+        f"padding:6px 4px;font-size:11px;font-weight:700;text-align:center;width:5.5%;'>{corner_label}</th>"
         f"{th_cells}</tr>"
     )
 
@@ -502,36 +505,35 @@ def render_aspect_matrix_html(matrix_data: Dict[str, Any], corner_label: str = "
             if cell["is_diag"]:
                 tds.append(
                     f"<td style='background:{cell['bg']};color:{cell['fg']};border:1px solid #E5D6C8;"
-                    f"text-align:center;vertical-align:middle;padding:6px 4px;font-size:12px;'>—</td>"
+                    f"text-align:center;vertical-align:middle;padding:5px 2px;font-size:11px;'>—</td>"
                 )
             elif cell["aspect"]:
                 ang_str = f"{cell['angle']:.2f}".rstrip("0").rstrip(".") + "°"
                 tds.append(
                     f"<td title='{cell['aspect']} (orb {cell['orb']:.2f}°)' "
                     f"style='background:{cell['bg']};color:{cell['fg']};border:1px solid #E5D6C8;"
-                    f"text-align:center;vertical-align:middle;padding:5px 4px;line-height:1.25;'>"
-                    f"<div style='font-size:12px;font-weight:600;'>{ang_str}</div>"
-                    f"<div style='font-size:10.5px;font-weight:600;white-space:nowrap;'>{cell['aspect']}</div></td>"
+                    f"text-align:center;vertical-align:middle;padding:4px 2px;line-height:1.15;overflow-wrap:anywhere;'>"
+                    f"<div style='font-size:11px;font-weight:700;'>{ang_str}</div>"
+                    f"<div style='font-size:9px;font-weight:600;letter-spacing:-0.15px;'>{cell['aspect']}</div></td>"
                 )
             else:
                 ang_str = f"{cell['angle']:.2f}".rstrip("0").rstrip(".") + "°"
                 tds.append(
                     f"<td style='background:{cell['bg']};color:{cell['fg']};border:1px solid #E5D6C8;"
-                    f"text-align:center;vertical-align:middle;padding:6px 4px;font-size:12px;'>{ang_str}</td>"
+                    f"text-align:center;vertical-align:middle;padding:5px 2px;font-size:11px;'>{ang_str}</td>"
                 )
         row_html = (
             f"<tr><td style='background:#FFF9F2;color:#23180F;border:1px solid #DFCBB8;"
-            f"font-weight:700;font-size:12.5px;padding:6px 10px;text-align:center;position:sticky;left:0;z-index:1;'>{row['label']}</td>"
+            f"font-weight:700;font-size:11.5px;padding:5px 4px;text-align:center;'>{row['label']}</td>"
             f"{''.join(tds)}</tr>"
         )
         body_rows.append(row_html)
 
     return (
-        "<div style='background:#FFFFFF;border-radius:10px;padding:12px;border:1px solid #DFCBB8;'>"
-        f"<div style='margin-bottom:8px;'>{legend_pills}</div>"
-        "<div style='overflow-x:auto;'>"
-        "<table style='border-collapse:collapse;width:100%;font-family:-apple-system,BlinkMacSystemFont,\"Segoe UI\",sans-serif;'>"
+        "<div style='background:#FFFFFF;border-radius:10px;padding:8px 10px;border:1px solid #DFCBB8;width:100%;box-sizing:border-box;'>"
+        f"<div style='margin-bottom:6px;'>{legend_pills}</div>"
+        "<table style='border-collapse:collapse;table-layout:fixed;width:100%;font-family:-apple-system,BlinkMacSystemFont,\"Segoe UI\",sans-serif;'>"
         f"<thead>{header_html}</thead>"
         f"<tbody>{''.join(body_rows)}</tbody>"
-        "</table></div></div>"
+        "</table></div>"
     )
