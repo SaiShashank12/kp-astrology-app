@@ -791,8 +791,9 @@ else:
                     )
 
             st.markdown("")
-            sub_tkundali, sub_tsignif, sub_tpos, sub_matrix = st.tabs([
+            sub_tkundali, sub_hsummary, sub_tsignif, sub_tpos, sub_matrix = st.tabs([
                 "💎 Transit Kundali",
+                "🏠 House Summary",
                 "👑 Dasha × Transit",
                 "🪐 Transit Positions",
                 "📊 Aspect Matrix",
@@ -896,6 +897,40 @@ else:
                             "Level D (Natal Lord)": ", ".join(info["D"]) if info["D"] else "—",
                         })
                     st.dataframe(pd.DataFrame(tk_hsrows), use_container_width=True, hide_index=True)
+
+            with sub_hsummary:
+                st.markdown("#### 🏠 House-by-House: Natal vs Transit Significators")
+                st.caption(
+                    f"Comparing **Natal KP Significators** against **Transit-in-Natal-Cusps Significators** ({transits['timestamp_utc']}). "
+                    "Grades in parentheses show 4-fold KP strength (**A** = Star of Occupant, **B** = Occupant, **C** = Star of Lord, **D** = Lord)."
+                )
+
+                natal_hs = calculate_kp_significators(chart)["house_significators"]
+                transit_hs = tk_sig["house_significators"]
+
+                def _format_house_sig(info: dict) -> str:
+                    grades_by_planet = {}
+                    for lvl in ("A", "B", "C", "D"):
+                        for pname in info.get(lvl, []):
+                            grades_by_planet.setdefault(pname, "")
+                            if lvl not in grades_by_planet[pname]:
+                                grades_by_planet[pname] += lvl
+                    if not grades_by_planet:
+                        return "—"
+                    return ", ".join(f"{pn} ({gr})" for pn, gr in grades_by_planet.items())
+
+                hs_rows = []
+                for h in range(1, 13):
+                    c_obj = chart.get_cusp(h)
+                    hs_rows.append({
+                        "House": f"House {h}" + (" (Asc)" if h == 1 else ""),
+                        "Sub Lord": c_obj.sub_lord if c_obj else "—",
+                        "Sign": f"{SIGN_SYMBOLS.get(c_obj.sign, '')} {c_obj.sign}".strip() if c_obj else "—",
+                        "Degree in Sign": c_obj.dms if c_obj else "—",
+                        "Transit Significator": _format_house_sig(transit_hs[h]),
+                        "Natal Significator": _format_house_sig(natal_hs[h]),
+                    })
+                st.dataframe(pd.DataFrame(hs_rows), use_container_width=True, hide_index=True)
 
             with sub_tpos:
                 display_list = list(transits["planets"]) + (
