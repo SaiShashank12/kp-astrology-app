@@ -125,25 +125,142 @@ with st.sidebar:
     st.markdown("**Krishnamurti Paddhati × Gemini**")
     st.markdown("---")
 
+    st.markdown("### 👥 Saved Profiles")
+    from backend.profile_store import (
+        load_profiles, upsert_profile, delete_profile,
+        save_profiles, export_profiles_json, import_profiles_json,
+        DEFAULT_SEED_PROFILE,
+    )
+    import hashlib as _hashlib
+
+    if "profiles" not in st.session_state:
+        st.session_state.profiles = load_profiles()
+
+    # Apply any pending selection reset before instantiating the selectbox widget
+    if st.session_state.pop("_reset_profile_select", False):
+        st.session_state.selected_profile_name = "(Custom / New)"
+
+    # Initialize Birth Details widget state once from the default seed profile
+    for _k, _v in DEFAULT_SEED_PROFILE.items():
+        if f"pf_{_k}" not in st.session_state:
+            st.session_state[f"pf_{_k}"] = _v
+
+    _pf_flash = st.session_state.pop("_profile_flash", None)
+    if _pf_flash:
+        st.success(_pf_flash)
+
+    _profile_names = sorted(st.session_state.profiles.keys(), key=lambda s: s.lower())
+    _profile_options = ["(Custom / New)"] + _profile_names
+
+    def _apply_selected_profile():
+        sel = st.session_state.get("selected_profile_name", "(Custom / New)")
+        prof = st.session_state.profiles.get(sel)
+        if prof:
+            st.session_state.pf_name = prof["name"]
+            st.session_state.pf_day = int(prof["day"])
+            st.session_state.pf_month = int(prof["month"])
+            st.session_state.pf_year = int(prof["year"])
+            st.session_state.pf_hour = int(prof["hour"])
+            st.session_state.pf_minute = int(prof["minute"])
+            st.session_state.pf_city = prof["city"]
+
+    selected_profile = st.selectbox(
+        "Load Profile",
+        options=_profile_options,
+        index=0,
+        key="selected_profile_name",
+        on_change=_apply_selected_profile,
+        help="Pick a saved person to auto-fill their birth date, time, and city.",
+    )
+
+    col_psave, col_pdel = st.columns(2)
+    with col_psave:
+        save_prof_btn = st.button("💾 Save", use_container_width=True, key="save_profile_btn")
+    with col_pdel:
+        del_prof_btn = st.button(
+            "🗑️ Delete",
+            use_container_width=True,
+            disabled=(selected_profile == "(Custom / New)"),
+            key="delete_profile_btn",
+        )
+
+    with st.expander("📦 Backup (Export / Import)"):
+        st.download_button(
+            "⬇️ Download profiles.json",
+            data=export_profiles_json(st.session_state.profiles),
+            file_name="profiles.json",
+            mime="application/json",
+            use_container_width=True,
+            key="download_profiles_btn",
+        )
+        uploaded_profiles = st.file_uploader(
+            "Upload profiles.json",
+            type=["json"],
+            key="upload_profiles_file",
+            label_visibility="collapsed",
+        )
+        if uploaded_profiles is not None:
+            raw = uploaded_profiles.getvalue()
+            sig = _hashlib.sha256(raw).hexdigest()
+            if st.session_state.get("_last_imported_profiles_sig") != sig:
+                try:
+                    imported = import_profiles_json(raw)
+                    merged = dict(st.session_state.profiles)
+                    merged.update(imported)
+                    st.session_state.profiles = merged
+                    try:
+                        save_profiles(merged)
+                    except OSError:
+                        pass
+                    st.session_state["_last_imported_profiles_sig"] = sig
+                    st.success(f"Imported {len(imported)} profile(s).")
+                    st.rerun()
+                except Exception as imp_err:
+                    st.error(f"Import failed: {imp_err}")
+        st.caption("Local `profiles.json` persists on your computer. On Streamlit Cloud, download a backup before rebooting.")
+
+    st.markdown("---")
     st.markdown("### 👤 Birth Details")
-    name = st.text_input("Full Name", value="Sai", placeholder="Enter name...")
+    name = st.text_input("Full Name", key="pf_name", placeholder="Enter name...")
 
     col_d, col_m, col_y = st.columns(3)
     with col_d:
-        day   = st.number_input("Day",   min_value=1,    max_value=31,   value=7)
+        day   = st.number_input("Day",   min_value=1,    max_value=31,   key="pf_day")
     with col_m:
-        month = st.number_input("Month", min_value=1,    max_value=12,   value=10)
+        month = st.number_input("Month", min_value=1,    max_value=12,   key="pf_month")
     with col_y:
-        year  = st.number_input("Year",  min_value=1800, max_value=2100, value=1997)
+        year  = st.number_input("Year",  min_value=1800, max_value=2100, key="pf_year")
 
     col_h, col_min = st.columns(2)
     with col_h:
-        hour   = st.number_input("Hour (24h)", min_value=0, max_value=23, value=5)
+        hour   = st.number_input("Hour (24h)", min_value=0, max_value=23, key="pf_hour")
     with col_min:
-        minute = st.number_input("Minute",     min_value=0, max_value=59, value=21)
+        minute = st.number_input("Minute",     min_value=0, max_value=59, key="pf_minute")
 
-    city = st.text_input("Birth City", value="Fort Wayne, IN, USA",
-                         placeholder="City, Country...")
+    city = st.text_input("Birth City", key="pf_city", placeholder="City, Country...")
+
+    if save_prof_btn:
+        try:
+            st.session_state.profiles = upsert_profile(
+                st.session_state.profiles,
+                name=name,
+                day=int(day),
+                month=int(month),
+                year=int(year),
+                hour=int(hour),
+                minute=int(minute),
+                city=city,
+            )
+            st.session_state._profile_flash = f"Saved **{name.strip()}**!"
+            st.rerun()
+        except Exception as pf_err:
+            st.error(f"❌ {pf_err}")
+
+    if del_prof_btn and selected_profile != "(Custom / New)":
+        st.session_state.profiles = delete_profile(st.session_state.profiles, selected_profile)
+        st.session_state._reset_profile_select = True
+        st.session_state._profile_flash = f"Deleted **{selected_profile}**."
+        st.rerun()
 
     st.markdown("---")
     st.markdown("### 🤖 AI Settings")

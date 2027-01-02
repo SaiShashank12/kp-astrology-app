@@ -1,5 +1,6 @@
 # Secrets — never commit!
 .streamlit/secrets.toml
+profiles.json
 
 # Python
 __pycache__/
