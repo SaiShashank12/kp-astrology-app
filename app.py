@@ -802,17 +802,23 @@ else:
             ])
 
             with sub_tkundali:
+                # Keep tk_sig aligned with top Gochar selector for House Summary / Beta tabs
                 transit_chart = build_transit_in_natal_chart(chart, transits)
                 tk_sig = calculate_kp_significators(transit_chart)
+
+                # Lock the top Kundali strictly to Live Current Transit (Now UTC)
+                live_transits_now = transits if target_dt is None else calculate_current_transits(chart, target_dt_utc=None)
+                live_tk_chart = transit_chart if target_dt is None else build_transit_in_natal_chart(chart, live_transits_now)
+                live_tk_sig = tk_sig if target_dt is None else calculate_kp_significators(live_tk_chart)
 
                 st.markdown(
                     f"""
                     <div class="kp-card" style="padding:0.8rem 1.2rem; margin-bottom:0.8rem;">
                         <div style="font-size:0.88rem; color:#4DD0E1; font-weight:bold;">
-                            💎 Transit Planets in Natal Cusps Kundali ({transits['timestamp_utc']})
+                            🟢 Current Live Transit Planets in Natal Cusps Kundali ({live_transits_now['timestamp_utc']})
                         </div>
                         <div style="font-size:0.8rem; color:#AAAACC; margin-top:0.2rem;">
-                            Fixed <b>Natal Lagna ({chart.lagna_sign}) & Placidus Cusps</b> with live <b>Transiting Planets</b> placed inside each natal house.
+                            Fixed <b>Natal Lagna ({chart.lagna_sign}) & Placidus Cusps</b> with <b>Live (Now UTC) Transiting Planets</b> placed inside each natal house.
                             The 4-fold KP significators below are computed directly from <i>this</i> Kundali.
                         </div>
                     </div>
@@ -823,10 +829,10 @@ else:
                 col_tk, col_tk_houses = st.columns([1.15, 1])
                 with col_tk:
                     fig_tk = render_north_indian_chart(
-                        transit_chart,
+                        live_tk_chart,
                         figsize=7.5,
                         include_outers=include_outer_t,
-                        lagna_label="NATAL LAGNA · TRANSITS",
+                        lagna_label="LIVE TRANSITS (NOW UTC)",
                         accent_color="#4DD0E1",
                         line_color="#00ACC1",
                         planet_color="#80DEEA",
@@ -835,10 +841,10 @@ else:
                     plt.close(fig_tk)
 
                 with col_tk_houses:
-                    st.markdown("##### 🏠 Transiting Planets in Natal Houses")
+                    st.markdown("##### 🏠 Current Transiting Planets in Natal Houses")
                     tk_hrows = []
-                    display_tk = list(transit_chart.planets) + (
-                        list(transit_chart.outer_planets) if include_outer_t else []
+                    display_tk = list(live_tk_chart.planets) + (
+                        list(live_tk_chart.outer_planets) if include_outer_t else []
                     )
                     for h in range(1, 13):
                         c_obj = chart.get_cusp(h)
@@ -868,9 +874,9 @@ else:
                 ])
 
                 with tk_tab_planet:
-                    tk_ps = tk_sig["planet_significators"]
+                    tk_ps = live_tk_sig["planet_significators"]
                     tk_prows = []
-                    for tp in transit_chart.planets:
+                    for tp in live_tk_chart.planets:
                         pdata = tk_ps.get(tp.name, {})
                         hg = [f"H{h} ({gr})" for h, gr in pdata.get("houses_signified", [])]
                         tk_prows.append({
@@ -884,7 +890,7 @@ else:
                     st.dataframe(pd.DataFrame(tk_prows), use_container_width=True, hide_index=True)
 
                 with tk_tab_house:
-                    tk_hs = tk_sig["house_significators"]
+                    tk_hs = live_tk_sig["house_significators"]
                     tk_hsrows = []
                     for h in range(1, 13):
                         c_obj = chart.get_cusp(h)
