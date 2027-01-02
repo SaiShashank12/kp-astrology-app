@@ -906,115 +906,6 @@ else:
                         })
                     st.dataframe(pd.DataFrame(tk_hsrows), use_container_width=True, hide_index=True)
 
-                # ── Future Transit-in-Natal-Cusps Kundali (below current Transit Kundali) ──
-                st.markdown("---")
-                col_fk_title, col_fk_date = st.columns([2, 1])
-                _default_fk_date = st.session_state.get(
-                    "house_summary_future_date",
-                    datetime.date.today() + datetime.timedelta(days=30),
-                )
-                with col_fk_date:
-                    fk_date = st.date_input(
-                        "🔮 Future Kundali Date (12:00 UTC):",
-                        value=_default_fk_date,
-                        format="DD/MM/YYYY",
-                        key="future_kundali_date",
-                    )
-                fk_dt = datetime.datetime(
-                    fk_date.year, fk_date.month, fk_date.day,
-                    12, 0, tzinfo=datetime.timezone.utc,
-                )
-                fk_transits = calculate_current_transits(chart, target_dt_utc=fk_dt)
-                fk_chart = build_transit_in_natal_chart(chart, fk_transits)
-                fk_sig = calculate_kp_significators(fk_chart)
-
-                with col_fk_title:
-                    st.markdown(
-                        f"""
-                        <div class="kp-card" style="padding:0.8rem 1.2rem; margin-bottom:0.6rem; border-color:#CE93D866;">
-                            <div style="font-size:0.88rem; color:#CE93D8; font-weight:bold;">
-                                🔮 Future Transit Planets in Natal Cusps Kundali ({fk_transits['timestamp_utc']})
-                            </div>
-                            <div style="font-size:0.8rem; color:#AAAACC; margin-top:0.2rem;">
-                                Same fixed <b>Natal Lagna ({chart.lagna_sign}) & Placidus Cusps</b> with projected <b>Future Transiting Planets</b> for <b>{fk_date.strftime('%d/%m/%Y')}</b>.
-                            </div>
-                        </div>
-                        """,
-                        unsafe_allow_html=True,
-                    )
-
-                col_fk, col_fk_houses = st.columns([1.15, 1])
-                with col_fk:
-                    fig_fk = render_north_indian_chart(
-                        fk_chart,
-                        figsize=7.5,
-                        include_outers=include_outer_t,
-                        lagna_label=f"FUTURE · {fk_date.strftime('%d/%m/%Y')}",
-                        accent_color="#CE93D8",
-                        line_color="#AB47BC",
-                        planet_color="#F3E5F5",
-                    )
-                    st.pyplot(fig_fk, use_container_width=True)
-                    plt.close(fig_fk)
-
-                with col_fk_houses:
-                    st.markdown(f"##### 🏠 Future Transits in Natal Houses ({fk_date.strftime('%d/%m/%Y')})")
-                    fk_hrows = []
-                    display_fk = list(fk_chart.planets) + (
-                        list(fk_chart.outer_planets) if include_outer_t else []
-                    )
-                    for h in range(1, 13):
-                        c_obj = chart.get_cusp(h)
-                        occ = [
-                            f"{PLANET_SYMBOLS.get(p.name,'')} {p.name}{p.retro_marker} ({int(p.degree_in_sign)}°)"
-                            for p in display_fk if p.house == h
-                        ]
-                        fk_hrows.append({
-                            "House": f"H{h}" + (" (Asc)" if h == 1 else ""),
-                            "Natal Sign": f"{SIGN_SYMBOLS.get(c_obj.sign,'')} {c_obj.sign}" if c_obj else "—",
-                            "Natal Cusp": c_obj.dms if c_obj else "—",
-                            "Cusp Lord": c_obj.sign_lord if c_obj else "—",
-                            "Future Planets Inside": ", ".join(occ) if occ else "—",
-                        })
-                    st.dataframe(pd.DataFrame(fk_hrows), use_container_width=True, hide_index=True)
-
-                st.markdown(f"#### 👑 4-Fold KP Significators — Future Kundali ({fk_date.strftime('%d/%m/%Y')})")
-                fk_tab_planet, fk_tab_house = st.tabs([
-                    "🪐 Planetary Significators (Future)",
-                    "🏠 House Significators (Future A, B, C, D)",
-                ])
-                with fk_tab_planet:
-                    fk_ps = fk_sig["planet_significators"]
-                    fk_prows = []
-                    for tp in fk_chart.planets:
-                        pdata = fk_ps.get(tp.name, {})
-                        hg = [f"{h} ({gr})" for h, gr in pdata.get("houses_signified", [])]
-                        fk_prows.append({
-                            "Planet": f"{PLANET_SYMBOLS.get(tp.name,'')} {tp.name}{tp.retro_marker}",
-                            "Future Sign / Deg": f"{SIGN_SYMBOLS.get(tp.sign,'')} {tp.sign} {tp.dms}",
-                            "Future House": f"Natal H{tp.house}",
-                            "Future Star Lord": tp.star_lord,
-                            "Future Sub Lord": tp.sub_lord,
-                            "Houses Signified (A–D)": ", ".join(hg) if hg else "—",
-                        })
-                    st.dataframe(pd.DataFrame(fk_prows), use_container_width=True, hide_index=True)
-                with fk_tab_house:
-                    fk_hs = fk_sig["house_significators"]
-                    fk_hsrows = []
-                    for h in range(1, 13):
-                        c_obj = chart.get_cusp(h)
-                        info = fk_hs[h]
-                        fk_hsrows.append({
-                            "House": f"House {h}",
-                            "Natal Sign": c_obj.sign if c_obj else "—",
-                            "Sub Lord": c_obj.sub_lord if c_obj else "—",
-                            "Level A (Star of F.Occ)": ", ".join(info["A"]) if info["A"] else "—",
-                            "Level B (F.Occupant)": ", ".join(info["B"]) if info["B"] else "—",
-                            "Level C (Star of Lord)": ", ".join(info["C"]) if info["C"] else "—",
-                            "Level D (Natal Lord)": ", ".join(info["D"]) if info["D"] else "—",
-                        })
-                    st.dataframe(pd.DataFrame(fk_hsrows), use_container_width=True, hide_index=True)
-
             with sub_hsummary:
                 st.markdown("#### 🏠 House Summary: Sub Lord's Natal vs Transit vs Future Significators")
                 col_fdate, col_fnote = st.columns([1, 2.2])
@@ -1480,34 +1371,27 @@ else:
                 if getattr(_wmod, "MATRIX_RENDER_VERSION", 0) < 4:
                     _wmod = importlib.reload(_wmod)
 
-                col_wnodes, col_wouters, col_wmode, col_wdate = st.columns([0.9, 1.0, 1.25, 1.0])
+                col_wnodes, col_wouters, col_wdate = st.columns([1, 1, 1.3])
                 with col_wnodes:
                     w_inc_nodes = st.checkbox("Include RAH / KET", value=False, key="ga_inc_nodes")
                 with col_wouters:
                     w_inc_outers = st.checkbox("Include URA / NEP / PLU", value=True, key="ga_inc_outers")
-                with col_wmode:
-                    asp_date_mode = st.radio(
-                        "Aspect Transit Date:",
-                        ["Same as Gochar", "📅 Pick Date"],
-                        horizontal=True,
-                        key="aspect_transit_mode",
-                    )
                 with col_wdate:
-                    if asp_date_mode == "📅 Pick Date":
-                        asp_chosen_date = st.date_input(
-                            "Date (12:00 UTC):",
-                            value=datetime.date.today(),
-                            format="DD/MM/YYYY",
-                            key="aspect_custom_date",
-                        )
-                        asp_target_dt = datetime.datetime(
-                            asp_chosen_date.year, asp_chosen_date.month, asp_chosen_date.day,
-                            12, 0, tzinfo=datetime.timezone.utc,
-                        )
-                        aspect_transits = calculate_current_transits(chart, target_dt_utc=asp_target_dt)
-                    else:
-                        aspect_transits = transits
-                        st.caption(f"Using `{transits['timestamp_utc']}`")
+                    _default_asp_fdate = st.session_state.get(
+                        "house_summary_future_date",
+                        datetime.date.today() + datetime.timedelta(days=30),
+                    )
+                    asp_future_date = st.date_input(
+                        "🔮 Future Transit Date (12:00 UTC):",
+                        value=_default_asp_fdate,
+                        format="DD/MM/YYYY",
+                        key="aspect_future_date",
+                    )
+                asp_future_dt = datetime.datetime(
+                    asp_future_date.year, asp_future_date.month, asp_future_date.day,
+                    12, 0, tzinfo=datetime.timezone.utc,
+                )
+                aspect_transits = calculate_current_transits(chart, target_dt_utc=asp_future_dt)
 
                 if "wa_orbs" not in st.session_state:
                     st.session_state.wa_orbs = dict(_wmod.DEFAULT_EXTENDED_ORBS)
@@ -1555,20 +1439,36 @@ else:
                     st.markdown(_wmod.render_aspect_matrix_html(mat_pc, corner_label="Planet"), unsafe_allow_html=True)
 
                 with m_tc:
-                    st.caption(f"Transits ({aspect_transits['timestamp_utc']}) → Natal Placidus Cusps (ASC..XII)")
-                    mat_tc = _wmod.compute_western_aspect_matrix(
+                    st.markdown(f"**🟢 Current Live Transit → Natal Cusps** (`{live_transits_now['timestamp_utc']}`)")
+                    mat_tc_live = _wmod.compute_western_aspect_matrix(
+                        chart, mode="transit_cusp", transits=live_transits_now,
+                        orbs=st.session_state.wa_orbs, include_nodes=w_inc_nodes, include_outers=w_inc_outers,
+                    )
+                    st.markdown(_wmod.render_aspect_matrix_html(mat_tc_live, corner_label="Transit"), unsafe_allow_html=True)
+
+                    st.markdown("")
+                    st.markdown(f"**🔮 Future Transit → Natal Cusps** (`{aspect_transits['timestamp_utc']}`)")
+                    mat_tc_fut = _wmod.compute_western_aspect_matrix(
                         chart, mode="transit_cusp", transits=aspect_transits,
                         orbs=st.session_state.wa_orbs, include_nodes=w_inc_nodes, include_outers=w_inc_outers,
                     )
-                    st.markdown(_wmod.render_aspect_matrix_html(mat_tc, corner_label="Transit"), unsafe_allow_html=True)
+                    st.markdown(_wmod.render_aspect_matrix_html(mat_tc_fut, corner_label="Future"), unsafe_allow_html=True)
 
                 with m_tt:
-                    st.caption(f"Transit ↔ Transit Self-Aspects ({aspect_transits['timestamp_utc']})")
-                    mat_tt = _wmod.compute_western_aspect_matrix(
+                    st.markdown(f"**🟢 Current Live Transit ↔ Transit** (`{live_transits_now['timestamp_utc']}`)")
+                    mat_tt_live = _wmod.compute_western_aspect_matrix(
+                        chart, mode="transit_transit", transits=live_transits_now,
+                        orbs=st.session_state.wa_orbs, include_nodes=w_inc_nodes, include_outers=w_inc_outers,
+                    )
+                    st.markdown(_wmod.render_aspect_matrix_html(mat_tt_live, corner_label="Transit"), unsafe_allow_html=True)
+
+                    st.markdown("")
+                    st.markdown(f"**🔮 Future Transit ↔ Transit** (`{aspect_transits['timestamp_utc']}`)")
+                    mat_tt_fut = _wmod.compute_western_aspect_matrix(
                         chart, mode="transit_transit", transits=aspect_transits,
                         orbs=st.session_state.wa_orbs, include_nodes=w_inc_nodes, include_outers=w_inc_outers,
                     )
-                    st.markdown(_wmod.render_aspect_matrix_html(mat_tt, corner_label="Transit"), unsafe_allow_html=True)
+                    st.markdown(_wmod.render_aspect_matrix_html(mat_tt_fut, corner_label="Future"), unsafe_allow_html=True)
 
                 st.markdown("")
                 with st.expander("📋 Detailed Aspect Lists (Transit & Natal)"):
