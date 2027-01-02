@@ -931,13 +931,13 @@ else:
                 future_col_label = f"Future ({future_date.strftime('%d-%m-%Y')})"
 
                 def _fmt_raw(hg_list):
-                    return ", ".join(f"{hn} ({gr})" for hn, gr in hg_list) if hg_list else "—"
+                    return ", ".join(str(hn) for hn, _ in hg_list) if hg_list else "—"
 
                 def _fmt_rot(ref_house: int, hg_list):
                     if not hg_list:
                         return "—"
-                    mapped = sorted(((_hs_rel(ref_house, hn), gr) for hn, gr in hg_list), key=lambda x: x[0])
-                    return ", ".join(f"{hn} ({gr})" for hn, gr in mapped)
+                    mapped = sorted({_hs_rel(ref_house, hn) for hn, _ in hg_list})
+                    return ", ".join(str(hn) for hn in mapped)
 
                 hs_rows = []
                 for h in range(1, 13):
