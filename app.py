@@ -571,7 +571,9 @@ else:
                     info = h_signif[h]
                     h_rows.append({
                         "House": f"House {h}",
-                        "Sign": c_obj.sign if c_obj else "—",
+                        "Sign": f"{SIGN_SYMBOLS.get(c_obj.sign, '')} {c_obj.sign}".strip() if c_obj else "—",
+                        "Degree": c_obj.dms if c_obj else "—",
+                        "Sign Lord": c_obj.sign_lord if c_obj else "—",
                         "Sub Lord": c_obj.sub_lord if c_obj else "—",
                         "Level A (Star of Occ)": ", ".join(info["A"]) if info["A"] else "—",
                         "Level B (Occupant)": ", ".join(info["B"]) if info["B"] else "—",
@@ -586,8 +588,12 @@ else:
                     data = p_signif.get(p.name, {})
                     houses_with_grades = [f"H{h} ({gr})" for h, gr in data.get("houses_signified", [])]
                     p_rows.append({
-                        "Planet": f"{PLANET_SYMBOLS.get(p.name, '')} {p.name}".strip(),
+                        "Planet": f"{PLANET_SYMBOLS.get(p.name, '')} {p.name}{p.retro_marker}".strip(),
+                        "Sign": f"{SIGN_SYMBOLS.get(p.sign, '')} {p.sign}".strip(),
+                        "Degree": p.dms,
+                        "Sign Lord": p.sign_lord,
                         "Star Lord": data.get("star_lord", "—"),
+                        "Sub Lord": p.sub_lord,
                         "House Occupied": f"House {data.get('house_occupied', '—')}",
                         "Houses Signified": ", ".join(houses_with_grades) if houses_with_grades else "—",
                     })
