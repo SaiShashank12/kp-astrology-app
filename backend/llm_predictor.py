@@ -205,6 +205,7 @@ def build_kp_chart_prompt(
     prediction_type: str = "full",
     chain_of_thought: bool = False,
     include_task: bool = True,
+    future_date: Optional[datetime.date] = None,
 ) -> str:
     """
     Build a comprehensive KP astrology context prompt for Gemini.
@@ -403,9 +404,51 @@ Antardasha (Sub-Periods — current & upcoming):
         f"{a['aspect_symbol']} {a['aspect_name']} -> Natal House {a['house']:02d} Cusp ({a['cusp_dms']}, Sub: {a['cusp_sub_lord']}) [orb: {a['orb']}°]"
         for a in transits["cusp_aspects"][:8]
     ]
+    # ── House Summary table with KP priority (A->B->C->D), Future date & pre-computed R = ((H - House) mod 12) + 1 ──
+    eff_future_date = future_date if future_date is not None else (datetime.date.today() + datetime.timedelta(days=30))
+    eff_future_dt = datetime.datetime(
+        eff_future_date.year, eff_future_date.month, eff_future_date.day,
+        12, 0, tzinfo=datetime.timezone.utc,
+    )
+    future_transits = calculate_current_transits(chart, target_dt_utc=eff_future_dt)
+    future_kundali = build_transit_in_natal_chart(chart, future_transits)
+    natal_ps_all = calculate_kp_significators(chart)["planet_significators"]
+    future_ps_all = calculate_kp_significators(future_kundali)["planet_significators"]
+
+    _kp_rank = {"A": 0, "B": 1, "C": 2, "D": 3}
+
+    def _kp_prio(item):
+        hn, gr = item
+        best = min((_kp_rank.get(ch, 9) for ch in gr), default=9)
+        return (best, -len(gr), hn)
+
+    def _fmt_hs_pair(ref_h: int, hg_list):
+        if not hg_list:
+            return "—", "—"
+        ordered = sorted(hg_list, key=_kp_prio)
+        raw_s = ",".join(str(hn) for hn, _ in ordered)
+        rot_s = ",".join(str(((hn - ref_h) % 12) + 1) for hn, _ in ordered)
+        return raw_s, rot_s
+
+    hs_summary_lines = []
+    for h in range(1, 13):
+        c_obj = chart.get_cusp(h)
+        sl = c_obj.sub_lord if c_obj else ""
+        n_raw, n_rot = _fmt_hs_pair(h, natal_ps_all.get(sl, {}).get("houses_signified", []))
+        t_raw, t_rot = _fmt_hs_pair(h, tk_planet_sig.get(sl, {}).get("houses_signified", []))
+        f_raw, f_rot = _fmt_hs_pair(h, future_ps_all.get(sl, {}).get("houses_signified", []))
+        hs_summary_lines.append(
+            f"  H{h:02d} (Sub:{sl:7s}) | Natal:[{n_raw}] R:[{n_rot}] | "
+            f"Transit:[{t_raw}] R:[{t_rot}] | "
+            f"Future({eff_future_date.strftime('%d/%m/%Y')}):[{f_raw}] R:[{f_rot}]"
+        )
+
     transits_section = (
         f"=== CURRENT PLANETARY TRANSITS / GOCHAR ({transits['timestamp_utc']}) ===\n"
         + "\n".join(t_rows)
+        + "\n\n=== HOUSE SUMMARY: SUB LORD SIGNIFICATORS (PRIORITY A→B→C→D & ROTATED R) ===\n"
+        + f"(Pre-computed with R = ((H - House) mod 12) + 1 where self = 1 and 12th negation = 12; Future = {eff_future_date.strftime('%d/%m/%Y')} 12:00 UTC.)\n"
+        + "\n".join(hs_summary_lines)
         + "\n\n=== TRANSIT-IN-NATAL-CUSPS KUNDALI: 4-FOLD PLANETARY SIGNIFICATORS (A/B/C/D) ===\n"
         + "(Natal Lagna & Placidus cusps fixed; transiting planets placed inside natal houses.)\n"
         + "\n".join(tk_sig_lines)
@@ -568,7 +611,7 @@ YOUR TASK:
 - State verdicts plainly (**Promised / Mixed / Delayed / Denied**) whenever the cusp Sub-Lord justifies it.
 - Do NOT write generic feel-good horoscopes or "inspiring" endings — conclude with a crisp, realistic bottom-line summary listing top strengths, top risks/vulnerabilities, and practical steps.
 - Apply the full KP timing rule: **Natal promises → Dasha (Maha/Antar/Prat) proposes → Transit Star Lord delivers → Transit Sub Lord confirms**.
-- Always cross-reference the **Transit-in-Natal-Cusps Kundali 4-fold significators (A/B/C/D)** and the **Dasha × Transit Core/Peak overlap** for present-day timing.
+- Always cross-reference the pre-computed **House Summary (`Natal / Transit / Future` & rotated `R = ((H - House) mod 12) + 1`)** table, the **Transit-in-Natal-Cusps Kundali 4-fold significators (A/B/C/D)**, and the **Dasha × Transit Core/Peak overlap** for present-day and near-future timing. Use the pre-computed `R` lists directly — do not recompute them by hand.
 - Provide a thorough, detailed analysis — reference exact planets, houses, nakshatras, star lords, sub lords, and orbs from the chart data above. Do not fabricate placements or aspects not present in the data.
 - Use clear KP terminology throughout (sub lord, star lord, significator, transit significator, cusp, dasha, antardasha, pratyantardasha, gochar).
 - Tone: calm, analytical, candid, direct, and grounded — like an experienced classical KP astrologer giving an honest paid consultation.
@@ -610,6 +653,7 @@ def stream_prediction(
     prediction_type: str = "full",
     model: str = None,
     chain_of_thought: bool = False,
+    future_date: Optional[datetime.date] = None,
 ) -> Generator[str, None, None]:
     """
     Stream a KP astrology prediction from Gemini with auto-retry + fallback.
@@ -618,7 +662,7 @@ def stream_prediction(
     """
     selected_model = model or DEFAULT_MODEL
     client = _get_client(api_key)
-    prompt = build_kp_chart_prompt(chart, prediction_type, chain_of_thought=chain_of_thought)
+    prompt = build_kp_chart_prompt(chart, prediction_type, chain_of_thought=chain_of_thought, future_date=future_date)
     yield from _stream_with_retry(
         client, selected_model, prompt,
         _base_config(temperature=0.45),
@@ -631,6 +675,7 @@ def get_prediction(
     prediction_type: str = "full",
     model: str = None,
     chain_of_thought: bool = False,
+    future_date: Optional[datetime.date] = None,
 ) -> str:
     """
     Get a complete (non-streaming) KP prediction from Gemini with automatic rate pacing & fallback.
@@ -638,7 +683,7 @@ def get_prediction(
     """
     selected_model = model or DEFAULT_MODEL
     client = _get_client(api_key)
-    prompt = build_kp_chart_prompt(chart, prediction_type, chain_of_thought=chain_of_thought)
+    prompt = build_kp_chart_prompt(chart, prediction_type, chain_of_thought=chain_of_thought, future_date=future_date)
 
     chunks = []
     for chunk in _stream_with_retry(
@@ -656,6 +701,7 @@ def get_question_answer(
     user_question: str,
     model: str = None,
     chain_of_thought: bool = False,
+    future_date: Optional[datetime.date] = None,
 ) -> Generator[str, None, None]:
     """
     Answer a specific astrology question about this chart using Gemini.
@@ -664,7 +710,7 @@ def get_question_answer(
     """
     selected_model = model or DEFAULT_MODEL
     client = _get_client(api_key)
-    base_prompt = build_kp_chart_prompt(chart, "full", chain_of_thought=False, include_task=False)
+    base_prompt = build_kp_chart_prompt(chart, "full", chain_of_thought=False, include_task=False, future_date=future_date)
 
     if chain_of_thought:
         cot_qa_instructions = """

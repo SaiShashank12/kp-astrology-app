@@ -1517,11 +1517,18 @@ else:
 
     # ── TAB 7: AI Predictions ─────────────────
     with tab_ai:
-        from backend.llm_predictor import (
-            stream_prediction, get_question_answer,
-            build_kp_chart_prompt, get_model_options,
-            get_model_description, DEFAULT_MODEL,
-        )
+        import importlib
+        import inspect
+        import backend.llm_predictor as _llm_mod
+        if "future_date" not in inspect.signature(_llm_mod.build_kp_chart_prompt).parameters:
+            _llm_mod = importlib.reload(_llm_mod)
+        stream_prediction = _llm_mod.stream_prediction
+        get_question_answer = _llm_mod.get_question_answer
+        build_kp_chart_prompt = _llm_mod.build_kp_chart_prompt
+        get_model_options = _llm_mod.get_model_options
+        get_model_description = _llm_mod.get_model_description
+        DEFAULT_MODEL = _llm_mod.DEFAULT_MODEL
+        _hs_future_dt = st.session_state.get("house_summary_future_date")
 
         # ── Model selector ──────────────────────
         model_options = get_model_options()           # [(label, model_id), ...]
@@ -1736,6 +1743,7 @@ When CoT is enabled, Gemini is strictly guided through a **5-step astrological r
                             chart, api_key, prediction_key,
                             model=selected_model_id,
                             chain_of_thought=enable_cot,
+                            future_date=_hs_future_dt,
                         )
                         with st.container(border=True):
                             full_text = st.write_stream(
@@ -1783,6 +1791,7 @@ When CoT is enabled, Gemini is strictly guided through a **5-step astrological r
                             chart, api_key, user_question,
                             model=selected_model_id,
                             chain_of_thought=enable_cot,
+                            future_date=_hs_future_dt,
                         )
                         with st.container(border=True):
                             qa_text = st.write_stream(
@@ -1810,7 +1819,7 @@ When CoT is enabled, Gemini is strictly guided through a **5-step astrological r
             # ── Prompt preview ──
             cot_label_suffix = " (with CoT reasoning)" if enable_cot else ""
             with st.expander(f"📋 See prompt sent to {selected_label.split('  ')[0].strip()}{cot_label_suffix}"):
-                st.code(build_kp_chart_prompt(chart, prediction_key, chain_of_thought=enable_cot), language="text")
+                st.code(build_kp_chart_prompt(chart, prediction_key, chain_of_thought=enable_cot, future_date=_hs_future_dt), language="text")
 
     # ── About ──
     with st.expander("ℹ️ About KP Astrology System"):
