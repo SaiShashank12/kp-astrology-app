@@ -901,20 +901,12 @@ else:
 
             with sub_hsummary:
                 st.markdown("#### 🏠 House Summary: Sub Lord's Natal vs Transit vs Future Significators")
-                col_fdate, col_refa, col_fnote = st.columns([1, 1, 1.8])
+                col_fdate, col_fnote = st.columns([1, 2.2])
                 with col_fdate:
                     future_date = st.date_input(
                         "🔮 Future Transit Date (12:00 UTC):",
                         value=datetime.date.today() + datetime.timedelta(days=30),
                         key="house_summary_future_date",
-                    )
-                with col_refa:
-                    hs_ref_a = st.selectbox(
-                        "🔄 Reference House (A):",
-                        options=list(range(1, 13)),
-                        index=0,
-                        format_func=lambda x: f"{x} (Normal)" if x == 1 else f"{x} (Rotate via formula)",
-                        key="house_summary_ref_a",
                     )
 
                 def _hs_rel(a: int, b: int) -> int:
@@ -929,23 +921,22 @@ else:
                 future_ps = calculate_kp_significators(future_chart)["planet_significators"]
 
                 with col_fnote:
-                    rot_note = (
-                        f" · **Rotated (`R = (({hs_ref_a} + B − 2) mod 12) + 1`)**"
-                        if hs_ref_a != 1 else ""
-                    )
                     st.caption(
-                        f"**Natal** · **Transit** (`{transits['timestamp_utc']}`) · **Future** (`{future_date.strftime('%d-%m-%Y')} 12:00 UTC`){rot_note}\n"
-                        "(**A** = Star of Occupant, **B** = Occupant, **C** = Star of Lord, **D** = Lord)"
+                        f"**Natal** · **Transit** (`{transits['timestamp_utc']}`) · **Future** (`{future_date.strftime('%d-%m-%Y')} 12:00 UTC`)\n"
+                        "Each **`(R)`** column applies **`R = ((House + B − 2) mod 12) + 1`** per row (e.g. row `2`, `B=12` → **`1`**; row `8`, `B=8` → **`3`**)."
                     )
 
                 natal_ps = calculate_kp_significators(chart)["planet_significators"]
                 transit_ps = tk_sig["planet_significators"]
                 future_col_label = f"Future ({future_date.strftime('%d-%m-%Y')})"
 
-                def _fmt_hs(hg_list):
+                def _fmt_raw(hg_list):
+                    return ", ".join(f"{hn} ({gr})" for hn, gr in hg_list) if hg_list else "—"
+
+                def _fmt_rot(ref_house: int, hg_list):
                     if not hg_list:
                         return "—"
-                    mapped = sorted(((_hs_rel(hs_ref_a, hn), gr) for hn, gr in hg_list), key=lambda x: x[0])
+                    mapped = sorted(((_hs_rel(ref_house, hn), gr) for hn, gr in hg_list), key=lambda x: x[0])
                     return ", ".join(f"{hn} ({gr})" for hn, gr in mapped)
 
                 hs_rows = []
@@ -960,44 +951,14 @@ else:
                         "Sub Lord": sub_lord or "—",
                         "Sign": f"{SIGN_SYMBOLS.get(c_obj.sign, '')} {c_obj.sign}".strip() if c_obj else "—",
                         "Degree in Sign": c_obj.dms if c_obj else "—",
-                        "Natal Significator": _fmt_hs(natal_hg),
-                        "Transit Significator": _fmt_hs(transit_hg),
-                        future_col_label: _fmt_hs(future_hg),
+                        "Natal Significator": _fmt_raw(natal_hg),
+                        "Natal (R)": _fmt_rot(h, natal_hg),
+                        "Transit Significator": _fmt_raw(transit_hg),
+                        "Transit (R)": _fmt_rot(h, transit_hg),
+                        future_col_label: _fmt_raw(future_hg),
+                        "Future (R)": _fmt_rot(h, future_hg),
                     })
                 st.dataframe(pd.DataFrame(hs_rows), use_container_width=True, hide_index=True)
-
-                st.markdown("##### 🔄 Relative House & Bhavat Bhavam Calculator (`R = ((A + B - 2) mod 12) + 1`)")
-                rc1, rc2, rc3 = st.columns([1, 1, 1.8])
-                with rc1:
-                    ref_a = st.selectbox("Reference House (A)", list(range(1, 13)), index=1, key="rel_house_a")
-                with rc2:
-                    cnt_b = st.selectbox("Counted House (B)", list(range(1, 13)), index=11, key="rel_house_b")
-                res_r = _hs_rel(ref_a, cnt_b)
-                if cnt_b == 12:
-                    rel_note = "12th from A — Negation / Loss / Exit of House A"
-                elif ref_a == cnt_b:
-                    rel_note = "Bhavat Bhavam — Amplifies / mirrors House A itself"
-                elif cnt_b == 1:
-                    rel_note = "Same as Reference House A"
-                elif cnt_b == 6:
-                    rel_note = "6th from A — Obstacles, strain, or service relative to A"
-                elif cnt_b == 8:
-                    rel_note = "8th from A — Sudden shift, transformation, or vulnerability"
-                elif cnt_b == 11:
-                    rel_note = "11th from A — Gains / fulfillment of House A"
-                else:
-                    rel_note = f"{cnt_b}th house counted inclusively from House {ref_a}"
-                with rc3:
-                    st.markdown(
-                        f"""
-                        <div class="metric-box" style="margin-top:0.35rem;">
-                            <div class="metric-label">Result R = (({ref_a} + {cnt_b} − 2) mod 12) + 1</div>
-                            <div class="metric-value">House {res_r}</div>
-                            <div class="metric-label" style="margin-top:0.15rem;">{rel_note}</div>
-                        </div>
-                        """,
-                        unsafe_allow_html=True,
-                    )
 
             with sub_beta:
                 st.markdown("#### 🧪 Beta · Visual KP House Activation Board")
