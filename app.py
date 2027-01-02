@@ -923,29 +923,38 @@ else:
                 with col_fnote:
                     st.caption(
                         f"**Natal** · **Transit** (`{transits['timestamp_utc']}`) · **Future** (`{future_date.strftime('%d-%m-%Y')} 12:00 UTC`)\n"
-                        "Each **`(R)`** column applies **`R = ((House + B − 2) mod 12) + 1`** per row (e.g. row `2`, `B=12` → **`1`**; row `8`, `B=8` → **`3`**)."
+                        "Ordered by KP priority (**A → B → C → D**). Each **`(R)`** column applies **`R = ((House + B − 2) mod 12) + 1`** per row."
                     )
 
                 natal_ps = calculate_kp_significators(chart)["planet_significators"]
                 transit_ps = tk_sig["planet_significators"]
                 future_col_label = f"Future ({future_date.strftime('%d-%m-%Y')})"
 
+                _kp_rank = {"A": 0, "B": 1, "C": 2, "D": 3}
+
+                def _kp_priority_key(item):
+                    hn, gr = item
+                    best = min((_kp_rank.get(ch, 9) for ch in gr), default=9)
+                    return (best, -len(gr), hn)
+
                 def _fmt_raw(hg_list):
-                    return ", ".join(str(hn) for hn, _ in hg_list) if hg_list else "—"
+                    if not hg_list:
+                        return "—"
+                    return ", ".join(str(hn) for hn, _ in sorted(hg_list, key=_kp_priority_key))
 
                 def _fmt_rot(ref_house: int, hg_list):
                     if not hg_list:
                         return "—"
-                    mapped = sorted({_hs_rel(ref_house, hn) for hn, _ in hg_list})
-                    return ", ".join(str(hn) for hn in mapped)
+                    ordered = sorted(hg_list, key=_kp_priority_key)
+                    return ", ".join(str(_hs_rel(ref_house, hn)) for hn, _ in ordered)
 
                 hs_rows = []
                 for h in range(1, 13):
                     c_obj = chart.get_cusp(h)
                     sub_lord = c_obj.sub_lord if c_obj else ""
-                    natal_hg = sorted(natal_ps.get(sub_lord, {}).get("houses_signified", []), key=lambda x: x[0])
-                    transit_hg = sorted(transit_ps.get(sub_lord, {}).get("houses_signified", []), key=lambda x: x[0])
-                    future_hg = sorted(future_ps.get(sub_lord, {}).get("houses_signified", []), key=lambda x: x[0])
+                    natal_hg = natal_ps.get(sub_lord, {}).get("houses_signified", [])
+                    transit_hg = transit_ps.get(sub_lord, {}).get("houses_signified", [])
+                    future_hg = future_ps.get(sub_lord, {}).get("houses_signified", [])
                     hs_rows.append({
                         "House": f"House {h}" + (" (Asc)" if h == 1 else ""),
                         "Sub Lord": sub_lord or "—",
