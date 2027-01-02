@@ -50,6 +50,7 @@ MODEL_CATALOGUE: List[Tuple[str, str, str]] = [
 ]
 
 DEFAULT_MODEL = "models/gemini-3.8-flash"
+DEFAULT_TEMPERATURE = 0.0
 
 
 def get_model_options() -> List[Tuple[str, str]]:
@@ -70,13 +71,12 @@ def _get_client(api_key: str) -> genai.Client:
 
 
 def _base_config(
-    temperature: float = 0.85,
+    temperature: float = DEFAULT_TEMPERATURE,
     max_tokens: Optional[int] = None,
 ) -> types.GenerateContentConfig:
-    """Return a standard GenerateContentConfig with AFC disabled and no artificial output token/character limit."""
+    """Return a deterministic GenerateContentConfig (temperature=0.0, AFC disabled, no output limit)."""
     config_kwargs = {
         "temperature": temperature,
-        "top_p": 0.95,
         "automatic_function_calling": types.AutomaticFunctionCallingConfig(disable=True),
     }
     if max_tokens is not None:
@@ -665,7 +665,7 @@ def stream_prediction(
     prompt = build_kp_chart_prompt(chart, prediction_type, chain_of_thought=chain_of_thought, future_date=future_date)
     yield from _stream_with_retry(
         client, selected_model, prompt,
-        _base_config(temperature=0.45),
+        _base_config(temperature=0.0),
     )
 
 
@@ -688,7 +688,7 @@ def get_prediction(
     chunks = []
     for chunk in _stream_with_retry(
         client, selected_model, prompt,
-        _base_config(temperature=0.45),
+        _base_config(temperature=0.0),
     ):
         if not chunk.startswith("\x00"):
             chunks.append(chunk)
@@ -751,5 +751,5 @@ Answer this question thoroughly, candidly, and directly using ONLY the KP chart 
 """
     yield from _stream_with_retry(
         client, selected_model, qa_prompt,
-        _base_config(temperature=0.40),
+        _base_config(temperature=0.0),
     )

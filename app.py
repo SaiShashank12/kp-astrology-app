@@ -1909,7 +1909,10 @@ else:
         import importlib
         import inspect
         import backend.llm_predictor as _llm_mod
-        if "future_date" not in inspect.signature(_llm_mod.build_kp_chart_prompt).parameters:
+        if (
+            "future_date" not in inspect.signature(_llm_mod.build_kp_chart_prompt).parameters
+            or getattr(_llm_mod, "DEFAULT_TEMPERATURE", None) != 0.0
+        ):
             _llm_mod = importlib.reload(_llm_mod)
         stream_prediction = _llm_mod.stream_prediction
         get_question_answer = _llm_mod.get_question_answer
