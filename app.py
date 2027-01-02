@@ -1056,12 +1056,13 @@ else:
                 with col_fnote:
                     st.caption(
                         f"**Natal** · **Transit** (`{transits['timestamp_utc']}`) · **Future** (`{future_date.strftime('%d/%m/%Y')} 12:00 UTC`)\n"
-                        "Ordered by KP priority (**A → B → C → D**). Each **`(R)`** column rotates signified house **`H`** relative to that row's **`House`** (`R = ((H − House) mod 12) + 1`; self = **`1`**, negation = **`12`**)."
+                        "Compact **5-column** view (KP priority **A → B → C → D**). Top line = houses **`H`**, bottom line = rotated **`(R)`** (`R = ((H − House) mod 12) + 1`, omitted on ①). "
+                        "Hover any cell for exact **A–D grades**."
                     )
 
                 natal_ps = calculate_kp_significators(chart)["planet_significators"]
                 transit_ps = tk_sig["planet_significators"]
-                future_col_label = f"Future ({future_date.strftime('%d/%m/%Y')})"
+                future_col_label = f"Future · {future_date.strftime('%d/%m/%Y')}"
 
                 _kp_rank = {"A": 0, "B": 1, "C": 2, "D": 3}
 
@@ -1070,118 +1071,192 @@ else:
                     best = min((_kp_rank.get(ch, 9) for ch in gr), default=9)
                     return (best, -len(gr), hn)
 
-                def _fmt_raw(hg_list):
-                    if not hg_list:
-                        return "—"
-                    return ", ".join(str(hn) for hn, _ in sorted(hg_list, key=_kp_priority_key))
+                import html as _hs_html
+                import streamlit.components.v1 as _hs_comp
 
-                def _fmt_rot(ref_house: int, hg_list):
+                _hs_circled = {
+                    1: "①", 2: "②", 3: "③", 4: "④", 5: "⑤", 6: "⑥",
+                    7: "⑦", 8: "⑧", 9: "⑨", 10: "⑩", 11: "⑪", 12: "⑫",
+                }
+                _hs_ref_d = datetime.date.fromisoformat(transits["date_iso"]) if transits.get("date_iso") else datetime.date.today()
+                _hm, _ha, _hp = find_current_dasha(chart.dashas, _hs_ref_d)
+                _hs_dasha_tags = {}
+                if _hm:
+                    _hs_dasha_tags.setdefault(_hm.planet, []).append("M")
+                if _ha and " / " in _ha.planet:
+                    _hs_dasha_tags.setdefault(_ha.planet.split(" / ")[1], []).append("A")
+                if _hp and " / " in _hp.planet:
+                    _hs_dasha_tags.setdefault(_hp.planet.split(" / ")[2], []).append("P")
+
+                def _hs_cell_html(hg_list, ref_house: int, label: str, sub_lord: str, natal_set=None, prev_set=None) -> str:
                     if not hg_list:
-                        return "—"
+                        return '<td class="hs-num"><div class="hs-raw">—</div></td>'
                     ordered = sorted(hg_list, key=_kp_priority_key)
-                    return ", ".join(str(_hs_rel(ref_house, hn)) for hn, _ in ordered)
+                    raw_spans = []
+                    rot_spans = []
+                    for hn, _ in ordered:
+                        if natal_set is not None and hn in natal_set:
+                            cls = "n-hit"
+                        elif prev_set is not None and hn not in prev_set:
+                            cls = "n-new"
+                        else:
+                            cls = "n-base"
+                        raw_spans.append(f'<span class="{cls}">{hn}</span>')
+                        if ref_house > 1:
+                            rot_spans.append(f'<span class="{cls}">{_hs_rel(ref_house, hn)}</span>')
+                    detail = ", ".join(f"{hn}({gr})" for hn, gr in ordered)
+                    tip = _hs_html.escape(f"{label} · {sub_lord} | A–D: {detail}")
+                    rot_line = f'<div class="hs-rot">({" ".join(rot_spans)})</div>' if ref_house > 1 else ""
+                    return (
+                        f'<td class="hs-num" title="{tip}">'
+                        f'<div class="hs-raw">{" ".join(raw_spans)}</div>'
+                        f'{rot_line}'
+                        f'</td>'
+                    )
 
-                hs_rows = []
+                _hs_trs = []
                 for h in range(1, 13):
                     c_obj = chart.get_cusp(h)
                     sub_lord = c_obj.sub_lord if c_obj else ""
                     natal_hg = natal_ps.get(sub_lord, {}).get("houses_signified", [])
                     transit_hg = transit_ps.get(sub_lord, {}).get("houses_signified", [])
                     future_hg = future_ps.get(sub_lord, {}).get("houses_signified", [])
-                    hs_rows.append({
-                        "House": f"House {h}" + (" (Asc)" if h == 1 else ""),
-                        "Sub Lord": sub_lord or "—",
-                        "Sign": f"{SIGN_SYMBOLS.get(c_obj.sign, '')} {c_obj.sign}".strip() if c_obj else "—",
-                        "Degree in Sign": c_obj.dms if c_obj else "—",
-                        "Natal Significator": _fmt_raw(natal_hg),
-                        "Natal (R)": _fmt_rot(h, natal_hg),
-                        "Transit Significator": _fmt_raw(transit_hg),
-                        "Transit (R)": _fmt_rot(h, transit_hg),
-                        future_col_label: _fmt_raw(future_hg),
-                        "Future (R)": _fmt_rot(h, future_hg),
-                    })
-                import html as _hs_html
-                import streamlit.components.v1 as _hs_comp
+                    n_set = {hn for hn, _ in natal_hg}
+                    t_set = {hn for hn, _ in transit_hg}
+                    sign_sym = SIGN_SYMBOLS.get(c_obj.sign, "") if c_obj else ""
+                    sign_txt = f"{sign_sym} {c_obj.sign} · {c_obj.dms}".strip() if c_obj else "—"
+                    h_tag = " · Asc" if h == 1 else ""
+                    d_tags = _hs_dasha_tags.get(sub_lord, [])
+                    d_badge = (
+                        f'<span class="hs-dtag">{"/".join(d_tags)}</span>' if d_tags else ""
+                    )
+                    _hs_trs.append(
+                        f'<tr onclick="this.classList.toggle(\'selected\')">'
+                        f'<td class="hs-hcell">'
+                        f'<div class="hs-htop"><span class="hs-hnum">{_hs_circled[h]}</span> House {h}{h_tag}</div>'
+                        f'<div class="hs-hsub">{_hs_html.escape(sign_txt)}</div>'
+                        f'</td>'
+                        f'<td class="hs-slcell"><span class="hs-sl">{_hs_html.escape(sub_lord or "—")}</span>{d_badge}</td>'
+                        f'{_hs_cell_html(natal_hg, h, "Natal", sub_lord)}'
+                        f'{_hs_cell_html(transit_hg, h, "Transit", sub_lord, natal_set=n_set)}'
+                        f'{_hs_cell_html(future_hg, h, future_col_label, sub_lord, natal_set=n_set, prev_set=t_set)}'
+                        f'</tr>'
+                    )
 
-                _hs_cols = [
-                    "House", "Sub Lord", "Sign", "Degree in Sign",
-                    "Natal Significator", "Natal (R)",
-                    "Transit Significator", "Transit (R)",
-                    future_col_label, "Future (R)",
-                ]
-                _hs_th = "".join(f"<th>{_hs_html.escape(c)}</th>" for c in _hs_cols)
-                _hs_trs = []
-                for row_dict in hs_rows:
-                    _tds = "".join(f"<td>{_hs_html.escape(str(row_dict[c]))}</td>" for c in _hs_cols)
-                    _hs_trs.append(f'<tr onclick="this.classList.toggle(\'selected\')">{_tds}</tr>')
-
-                _hs_html_doc = f"""
-                <!DOCTYPE html>
-                <html>
-                <head>
-                <style>
-                    body {{
-                        margin: 0; padding: 0; background: transparent;
-                        font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
-                        color: #E8E0FF;
-                    }}
-                    .hs-bar {{
-                        display: flex; justify-content: space-between; align-items: center;
-                        margin-bottom: 6px; font-size: 12px; color: #9EA4C8;
-                    }}
-                    .hs-clear {{
-                        background: #2D2D44; color: #C8B6FF; border: 1px solid #7C4DFF77;
-                        border-radius: 6px; padding: 3px 10px; font-size: 11.5px; cursor: pointer;
-                    }}
-                    .hs-clear:hover {{ background: #3D3D5C; }}
-                    .hs-wrap {{
-                        overflow-x: auto; border: 1px solid #3A3A5A; border-radius: 8px;
-                        background: #0E1117;
-                    }}
-                    table {{ border-collapse: collapse; width: 100%; font-size: 12.5px; }}
-                    thead th {{
-                        background: #2D2D44; color: #C8B6FF; text-align: left;
-                        padding: 9px 8px; border-bottom: 1px solid #4A4A70;
-                        white-space: nowrap; font-weight: 700;
-                    }}
-                    tbody tr {{
-                        cursor: pointer; transition: background 0.12s ease;
-                    }}
-                    tbody td {{
-                        padding: 8px 8px; border-bottom: 1px solid #1F2335;
-                        white-space: nowrap;
-                    }}
-                    tbody tr:nth-child(even) {{ background: #121521; }}
-                    tbody tr:hover {{
-                        background: #2B2454 !important;
-                        box-shadow: inset 3px 0 0 #9575CD;
-                    }}
-                    tbody tr.selected {{
-                        background: #3B2F12 !important;
-                        color: #FFF3C4 !important;
-                        font-weight: 600;
-                        box-shadow: inset 4px 0 0 #FFB300;
-                    }}
-                    tbody tr.selected:hover {{
-                        background: #4A3B17 !important;
-                    }}
-                </style>
-                </head>
-                <body>
-                    <div class="hs-bar">
-                        <span>Hover to highlight · <b>Click any row</b> to pin/compare multiple houses</span>
-                        <button class="hs-clear" onclick="document.querySelectorAll('tbody tr.selected').forEach(r => r.classList.remove('selected'))">Clear Highlights</button>
-                    </div>
-                    <div class="hs-wrap">
-                        <table>
-                            <thead><tr>{_hs_th}</tr></thead>
-                            <tbody>{''.join(_hs_trs)}</tbody>
-                        </table>
-                    </div>
-                </body>
-                </html>
-                """
-                _hs_comp.html(_hs_html_doc, height=495, scrolling=False)
+                _hs_html_doc = f"""<!DOCTYPE html>
+<html>
+<head>
+<style>
+    body {{
+        margin: 0; padding: 0; background: transparent;
+        font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+        color: #E8E0FF;
+    }}
+    .hs-bar {{
+        display: flex; justify-content: space-between; align-items: center;
+        flex-wrap: wrap; gap: 6px;
+        margin-bottom: 6px; font-size: 11.5px; color: #9EA4C8;
+    }}
+    .hs-legend {{ display: flex; gap: 10px; align-items: center; }}
+    .lg-hit {{ color: #7EE7A8; font-weight: 600; }}
+    .lg-new {{ color: #80DEEA; font-weight: 600; }}
+    .hs-clear {{
+        background: #2D2D44; color: #C8B6FF; border: 1px solid #7C4DFF77;
+        border-radius: 6px; padding: 3px 10px; font-size: 11.5px; cursor: pointer;
+    }}
+    .hs-clear:hover {{ background: #3D3D5C; }}
+    .hs-wrap {{
+        border: 1px solid #3A3A5A; border-radius: 10px;
+        background: #0E1117; overflow: hidden;
+    }}
+    table {{ border-collapse: collapse; width: 100%; table-layout: fixed; }}
+    thead th {{
+        background: #25253B; color: #D8CCFF; text-align: left;
+        padding: 10px 10px; border-bottom: 2px solid #4A4A70;
+        font-weight: 700; font-size: 12.5px;
+    }}
+    thead th.col-h {{ width: 23%; }}
+    thead th.col-sl {{ width: 14%; }}
+    thead th.col-n {{ width: 21%; border-top: 3px solid #7C4DFF; }}
+    thead th.col-t {{ width: 21%; border-top: 3px solid #26C6DA; }}
+    thead th.col-f {{ width: 21%; border-top: 3px solid #FFB300; }}
+    .th-sub {{
+        display: block; font-size: 10px; font-weight: 500;
+        color: #9FA8DA; margin-top: 1px;
+    }}
+    tbody tr {{ cursor: pointer; transition: background 0.12s ease; }}
+    tbody tr:nth-child(even) {{ background: #121521; }}
+    tbody tr:hover {{
+        background: #27214A !important;
+        box-shadow: inset 3px 0 0 #9575CD;
+    }}
+    tbody tr.selected {{
+        background: #3B2F12 !important;
+        box-shadow: inset 4px 0 0 #FFB300;
+    }}
+    tbody tr.selected:hover {{ background: #4A3B17 !important; }}
+    tbody tr.selected .hs-raw span {{ color: #FFF3C4 !important; }}
+    tbody tr.selected .hs-rot span {{ color: #FFD54F !important; }}
+    td {{
+        padding: 8px 10px; border-bottom: 1px solid #1F2335;
+        vertical-align: middle;
+    }}
+    td.hs-hcell {{ border-right: 1px solid #1A1E30; }}
+    .hs-htop {{ font-size: 13px; font-weight: 700; color: #F0EAFF; display: flex; align-items: center; gap: 5px; }}
+    .hs-hnum {{ font-size: 16px; color: #C8B6FF; }}
+    .hs-hsub {{ font-size: 11px; color: #9098BE; margin-top: 2px; }}
+    td.hs-slcell {{ border-right: 1px solid #1A1E30; }}
+    .hs-sl {{ font-size: 13px; font-weight: 700; color: #E2DCFF; }}
+    .hs-dtag {{
+        display: inline-block; margin-left: 5px; padding: 1px 5px;
+        border-radius: 4px; font-size: 9.5px; font-weight: 700;
+        background: #FFB3002E; color: #FFD54F; border: 1px solid #FFB30066;
+        vertical-align: middle;
+    }}
+    td.hs-num {{ border-right: 1px solid #1A1E30; }}
+    td.hs-num:last-child {{ border-right: none; }}
+    .hs-raw {{
+        font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+        font-size: 13px; font-weight: 600; letter-spacing: 0.3px; line-height: 1.35;
+    }}
+    .hs-rot {{
+        font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+        font-size: 11.5px; color: #B8A9E8; margin-top: 2px; letter-spacing: 0.25px; line-height: 1.3;
+    }}
+    .hs-raw .n-base {{ color: #EEF1FF; }}
+    .hs-raw .n-hit {{ color: #7EE7A8; }}
+    .hs-raw .n-new {{ color: #80DEEA; }}
+    .hs-rot .n-base {{ color: #B8A9E8; }}
+    .hs-rot .n-hit {{ color: #66BB8A; }}
+    .hs-rot .n-new {{ color: #5BBAD0; }}
+</style>
+</head>
+<body>
+    <div class="hs-bar">
+        <div class="hs-legend">
+            <span>Hover row / cell for <b>A–D grades</b> · <b>Click row</b> to pin</span>
+            <span class="lg-hit">● Matches Natal</span>
+            <span class="lg-new">● New in Future</span>
+        </div>
+        <button class="hs-clear" onclick="document.querySelectorAll('tbody tr.selected').forEach(r => r.classList.remove('selected'))">Clear Highlights</button>
+    </div>
+    <div class="hs-wrap">
+        <table>
+            <thead>
+                <tr>
+                    <th class="col-h">House<span class="th-sub">Sign · Degree</span></th>
+                    <th class="col-sl">Sub Lord<span class="th-sub">M/A/P = Dasha</span></th>
+                    <th class="col-n">Natal<span class="th-sub">H top · (R) below</span></th>
+                    <th class="col-t">Transit<span class="th-sub">Live / Selected Gochar</span></th>
+                    <th class="col-f">{_hs_html.escape(future_col_label)}<span class="th-sub">12:00 UTC</span></th>
+                </tr>
+            </thead>
+            <tbody>{''.join(_hs_trs)}</tbody>
+        </table>
+    </div>
+</body>
+</html>"""
+                _hs_comp.html(_hs_html_doc, height=790, scrolling=True)
 
             with sub_4level:
                 st.markdown("#### 🧬 4-Level KP Significator Chain (House-by-House)")
