@@ -909,8 +909,9 @@ else:
                         key="house_summary_future_date",
                     )
 
-                def _hs_rel(a: int, b: int) -> int:
-                    return ((a + b - 2) % 12) + 1
+                def _hs_rel(a: int, h_num: int) -> int:
+                    """True KP relative house: which house is natal house h_num when House a = 1st."""
+                    return ((h_num - a) % 12) + 1
 
                 future_dt = datetime.datetime(
                     future_date.year, future_date.month, future_date.day,
@@ -923,7 +924,7 @@ else:
                 with col_fnote:
                     st.caption(
                         f"**Natal** · **Transit** (`{transits['timestamp_utc']}`) · **Future** (`{future_date.strftime('%d-%m-%Y')} 12:00 UTC`)\n"
-                        "Ordered by KP priority (**A → B → C → D**). Each **`(R)`** column applies **`R = ((House + B − 2) mod 12) + 1`** per row."
+                        "Ordered by KP priority (**A → B → C → D**). Each **`(R)`** column rotates signified house **`H`** relative to that row's **`House`** (`R = ((H − House) mod 12) + 1`; self = **`1`**, negation = **`12`**)."
                     )
 
                 natal_ps = calculate_kp_significators(chart)["planet_significators"]

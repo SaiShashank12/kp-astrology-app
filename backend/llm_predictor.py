@@ -562,7 +562,9 @@ YOUR TASK:
   • Health (1st, 6th): Support `1, 5, 11` | Illness/Stress/Hospital `1, 6, 8, 12`
   • Property (4th): Support `4, 11, 12` | Obstruction/Loss `3, 6, 8`
   • Foreign Travel (12th): Support `3, 9, 12` | Rooted/Delayed `2, 4, 11`
-- Use the exact inclusive 12-house rotation formula whenever turning the chart, checking Bhavat Bhavam (`A = B`), or finding 12th-from-cusp negation (`B = 12`): **`R = ((A + B - 2) mod 12) + 1`** (e.g. 12th from 10th = `((10+12-2)%12)+1 = 9`; spouse's career = 10th from 7th = `((7+10-2)%12)+1 = 4`; 8th from 8th = `3`). Never make off-by-one house errors.
+- Keep the two 12-house formulas distinct so you never make off-by-one or sign errors:
+  • **Forward (what is the `B`-th house from `A`?):** `R = ((A + B - 2) mod 12) + 1` (e.g. 12th from 10th = `9`; spouse's career = 10th from 7th = `4`; 8th from 8th = `3`).
+  • **Relative / Rotated (making House `A` = 1st, which house is natal significator `H`?):** `R = ((H - A) mod 12) + 1` (e.g. for Career `A=10`, natal `10 → 1`, natal `9 → 12` [loss], natal `11 → 2` [income]; for Marriage `A=7`, natal `6 → 12` [denial]).
 - State verdicts plainly (**Promised / Mixed / Delayed / Denied**) whenever the cusp Sub-Lord justifies it.
 - Do NOT write generic feel-good horoscopes or "inspiring" endings — conclude with a crisp, realistic bottom-line summary listing top strengths, top risks/vulnerabilities, and practical steps.
 - Apply the full KP timing rule: **Natal promises → Dasha (Maha/Antar/Prat) proposes → Transit Star Lord delivers → Transit Sub Lord confirms**.
