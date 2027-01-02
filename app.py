@@ -941,13 +941,13 @@ else:
                 def _fmt_raw(hg_list):
                     if not hg_list:
                         return "—"
-                    return ", ".join(str(hn) for hn, _ in sorted(hg_list, key=_kp_priority_key))
+                    return ", ".join(f"{hn} ({gr})" for hn, gr in sorted(hg_list, key=_kp_priority_key))
 
                 def _fmt_rot(ref_house: int, hg_list):
                     if not hg_list:
                         return "—"
                     ordered = sorted(hg_list, key=_kp_priority_key)
-                    return ", ".join(str(_hs_rel(ref_house, hn)) for hn, _ in ordered)
+                    return ", ".join(f"{_hs_rel(ref_house, hn)} ({gr})" for hn, gr in ordered)
 
                 hs_rows = []
                 for h in range(1, 13):
