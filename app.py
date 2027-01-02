@@ -968,7 +968,88 @@ else:
                         future_col_label: _fmt_raw(future_hg),
                         "Future (R)": _fmt_rot(h, future_hg),
                     })
-                st.dataframe(pd.DataFrame(hs_rows), use_container_width=True, hide_index=True)
+                import html as _hs_html
+                import streamlit.components.v1 as _hs_comp
+
+                _hs_cols = [
+                    "House", "Sub Lord", "Sign", "Degree in Sign",
+                    "Natal Significator", "Natal (R)",
+                    "Transit Significator", "Transit (R)",
+                    future_col_label, "Future (R)",
+                ]
+                _hs_th = "".join(f"<th>{_hs_html.escape(c)}</th>" for c in _hs_cols)
+                _hs_trs = []
+                for row_dict in hs_rows:
+                    _tds = "".join(f"<td>{_hs_html.escape(str(row_dict[c]))}</td>" for c in _hs_cols)
+                    _hs_trs.append(f'<tr onclick="this.classList.toggle(\'selected\')">{_tds}</tr>')
+
+                _hs_html_doc = f"""
+                <!DOCTYPE html>
+                <html>
+                <head>
+                <style>
+                    body {{
+                        margin: 0; padding: 0; background: transparent;
+                        font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+                        color: #E8E0FF;
+                    }}
+                    .hs-bar {{
+                        display: flex; justify-content: space-between; align-items: center;
+                        margin-bottom: 6px; font-size: 12px; color: #9EA4C8;
+                    }}
+                    .hs-clear {{
+                        background: #2D2D44; color: #C8B6FF; border: 1px solid #7C4DFF77;
+                        border-radius: 6px; padding: 3px 10px; font-size: 11.5px; cursor: pointer;
+                    }}
+                    .hs-clear:hover {{ background: #3D3D5C; }}
+                    .hs-wrap {{
+                        overflow-x: auto; border: 1px solid #3A3A5A; border-radius: 8px;
+                        background: #0E1117;
+                    }}
+                    table {{ border-collapse: collapse; width: 100%; font-size: 12.5px; }}
+                    thead th {{
+                        background: #2D2D44; color: #C8B6FF; text-align: left;
+                        padding: 9px 8px; border-bottom: 1px solid #4A4A70;
+                        white-space: nowrap; font-weight: 700;
+                    }}
+                    tbody tr {{
+                        cursor: pointer; transition: background 0.12s ease;
+                    }}
+                    tbody td {{
+                        padding: 8px 8px; border-bottom: 1px solid #1F2335;
+                        white-space: nowrap;
+                    }}
+                    tbody tr:nth-child(even) {{ background: #121521; }}
+                    tbody tr:hover {{
+                        background: #2B2454 !important;
+                        box-shadow: inset 3px 0 0 #9575CD;
+                    }}
+                    tbody tr.selected {{
+                        background: #3B2F12 !important;
+                        color: #FFF3C4 !important;
+                        font-weight: 600;
+                        box-shadow: inset 4px 0 0 #FFB300;
+                    }}
+                    tbody tr.selected:hover {{
+                        background: #4A3B17 !important;
+                    }}
+                </style>
+                </head>
+                <body>
+                    <div class="hs-bar">
+                        <span>Hover to highlight · <b>Click any row</b> to pin/compare multiple houses</span>
+                        <button class="hs-clear" onclick="document.querySelectorAll('tbody tr.selected').forEach(r => r.classList.remove('selected'))">Clear Highlights</button>
+                    </div>
+                    <div class="hs-wrap">
+                        <table>
+                            <thead><tr>{_hs_th}</tr></thead>
+                            <tbody>{''.join(_hs_trs)}</tbody>
+                        </table>
+                    </div>
+                </body>
+                </html>
+                """
+                _hs_comp.html(_hs_html_doc, height=495, scrolling=False)
 
             with sub_beta:
                 st.markdown("#### 🧪 Beta · Visual KP House Activation Board")
