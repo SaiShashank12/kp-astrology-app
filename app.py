@@ -747,6 +747,7 @@ else:
                     chosen_date = st.date_input(
                         "Transit Date (12:00 UTC):",
                         value=datetime.date.today(),
+                        format="DD/MM/YYYY",
                         key="transit_custom_date",
                     )
                     target_dt = datetime.datetime(
@@ -906,6 +907,7 @@ else:
                     future_date = st.date_input(
                         "🔮 Future Transit Date (12:00 UTC):",
                         value=datetime.date.today() + datetime.timedelta(days=30),
+                        format="DD/MM/YYYY",
                         key="house_summary_future_date",
                     )
 
@@ -923,13 +925,13 @@ else:
 
                 with col_fnote:
                     st.caption(
-                        f"**Natal** · **Transit** (`{transits['timestamp_utc']}`) · **Future** (`{future_date.strftime('%d-%m-%Y')} 12:00 UTC`)\n"
+                        f"**Natal** · **Transit** (`{transits['timestamp_utc']}`) · **Future** (`{future_date.strftime('%d/%m/%Y')} 12:00 UTC`)\n"
                         "Ordered by KP priority (**A → B → C → D**). Each **`(R)`** column rotates signified house **`H`** relative to that row's **`House`** (`R = ((H − House) mod 12) + 1`; self = **`1`**, negation = **`12`**)."
                     )
 
                 natal_ps = calculate_kp_significators(chart)["planet_significators"]
                 transit_ps = tk_sig["planet_significators"]
-                future_col_label = f"Future ({future_date.strftime('%d-%m-%Y')})"
+                future_col_label = f"Future ({future_date.strftime('%d/%m/%Y')})"
 
                 _kp_rank = {"A": 0, "B": 1, "C": 2, "D": 3}
 
@@ -1268,7 +1270,7 @@ else:
                             ⚡ KP Rule: Dasha Proposes · Transit Star Lord Delivers · Transit Sub Lord Confirms
                         </div>
                         <div style="font-size:0.82rem; color:#AAAACC; margin-top:0.3rem;">
-                            Active Dasha on <b>{transits['date_iso']}</b>:
+                            Active Dasha on <b>{datetime.date.fromisoformat(transits['date_iso']).strftime('%d/%m/%Y')}</b>:
                             <b>Maha:</b> {dt['maha'] or '—'} ({', '.join(f'H{h}' for h in dt['maha_houses']) or '—'}) &nbsp;·&nbsp;
                             <b>Antar:</b> {dt['antar'] or '—'} ({', '.join(f'H{h}' for h in dt['antar_houses']) or '—'}) &nbsp;·&nbsp;
                             <b>Prat:</b> {dt['prat'] or '—'} ({', '.join(f'H{h}' for h in dt['prat_houses']) or '—'})

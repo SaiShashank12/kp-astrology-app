@@ -680,7 +680,7 @@ def calculate_current_transits(
     cusp_aspects.sort(key=lambda a: a["orb"])
 
     return {
-        "timestamp_utc": dt_utc.strftime("%d-%m-%Y %H:%M UTC"),
+        "timestamp_utc": dt_utc.strftime("%d/%m/%Y %H:%M UTC"),
         "date_iso": dt_utc.date().isoformat(),
         "julian_day": jd,
         "ayanamsa": ayanamsa,
