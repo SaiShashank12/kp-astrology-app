@@ -901,13 +901,25 @@ else:
 
             with sub_hsummary:
                 st.markdown("#### 🏠 House Summary: Sub Lord's Natal vs Transit vs Future Significators")
-                col_fdate, col_fnote = st.columns([1, 2.2])
+                col_fdate, col_refa, col_fnote = st.columns([1, 1, 1.8])
                 with col_fdate:
                     future_date = st.date_input(
                         "🔮 Future Transit Date (12:00 UTC):",
                         value=datetime.date.today() + datetime.timedelta(days=30),
                         key="house_summary_future_date",
                     )
+                with col_refa:
+                    hs_ref_a = st.selectbox(
+                        "🔄 Reference House (A):",
+                        options=list(range(1, 13)),
+                        index=0,
+                        format_func=lambda x: f"{x} (Normal)" if x == 1 else f"{x} (Rotate via formula)",
+                        key="house_summary_ref_a",
+                    )
+
+                def _hs_rel(a: int, b: int) -> int:
+                    return ((a + b - 2) % 12) + 1
+
                 future_dt = datetime.datetime(
                     future_date.year, future_date.month, future_date.day,
                     12, 0, tzinfo=datetime.timezone.utc,
@@ -917,15 +929,24 @@ else:
                 future_ps = calculate_kp_significators(future_chart)["planet_significators"]
 
                 with col_fnote:
+                    rot_note = (
+                        f" · **Rotated (`R = (({hs_ref_a} + B − 2) mod 12) + 1`)**"
+                        if hs_ref_a != 1 else ""
+                    )
                     st.caption(
-                        f"For each house cusp's **Sub Lord**, shows the **house numbers with 4-fold KP levels** it signifies in:\n"
-                        f"**Natal** · **Transit** (`{transits['timestamp_utc']}`) · **Future** (`{future_date.strftime('%d-%m-%Y')} 12:00 UTC`)\n"
+                        f"**Natal** · **Transit** (`{transits['timestamp_utc']}`) · **Future** (`{future_date.strftime('%d-%m-%Y')} 12:00 UTC`){rot_note}\n"
                         "(**A** = Star of Occupant, **B** = Occupant, **C** = Star of Lord, **D** = Lord)"
                     )
 
                 natal_ps = calculate_kp_significators(chart)["planet_significators"]
                 transit_ps = tk_sig["planet_significators"]
                 future_col_label = f"Future ({future_date.strftime('%d-%m-%Y')})"
+
+                def _fmt_hs(hg_list):
+                    if not hg_list:
+                        return "—"
+                    mapped = sorted(((_hs_rel(hs_ref_a, hn), gr) for hn, gr in hg_list), key=lambda x: x[0])
+                    return ", ".join(f"{hn} ({gr})" for hn, gr in mapped)
 
                 hs_rows = []
                 for h in range(1, 13):
@@ -939,11 +960,44 @@ else:
                         "Sub Lord": sub_lord or "—",
                         "Sign": f"{SIGN_SYMBOLS.get(c_obj.sign, '')} {c_obj.sign}".strip() if c_obj else "—",
                         "Degree in Sign": c_obj.dms if c_obj else "—",
-                        "Natal Significator": ", ".join(f"{hn} ({gr})" for hn, gr in natal_hg) if natal_hg else "—",
-                        "Transit Significator": ", ".join(f"{hn} ({gr})" for hn, gr in transit_hg) if transit_hg else "—",
-                        future_col_label: ", ".join(f"{hn} ({gr})" for hn, gr in future_hg) if future_hg else "—",
+                        "Natal Significator": _fmt_hs(natal_hg),
+                        "Transit Significator": _fmt_hs(transit_hg),
+                        future_col_label: _fmt_hs(future_hg),
                     })
                 st.dataframe(pd.DataFrame(hs_rows), use_container_width=True, hide_index=True)
+
+                st.markdown("##### 🔄 Relative House & Bhavat Bhavam Calculator (`R = ((A + B - 2) mod 12) + 1`)")
+                rc1, rc2, rc3 = st.columns([1, 1, 1.8])
+                with rc1:
+                    ref_a = st.selectbox("Reference House (A)", list(range(1, 13)), index=1, key="rel_house_a")
+                with rc2:
+                    cnt_b = st.selectbox("Counted House (B)", list(range(1, 13)), index=11, key="rel_house_b")
+                res_r = _hs_rel(ref_a, cnt_b)
+                if cnt_b == 12:
+                    rel_note = "12th from A — Negation / Loss / Exit of House A"
+                elif ref_a == cnt_b:
+                    rel_note = "Bhavat Bhavam — Amplifies / mirrors House A itself"
+                elif cnt_b == 1:
+                    rel_note = "Same as Reference House A"
+                elif cnt_b == 6:
+                    rel_note = "6th from A — Obstacles, strain, or service relative to A"
+                elif cnt_b == 8:
+                    rel_note = "8th from A — Sudden shift, transformation, or vulnerability"
+                elif cnt_b == 11:
+                    rel_note = "11th from A — Gains / fulfillment of House A"
+                else:
+                    rel_note = f"{cnt_b}th house counted inclusively from House {ref_a}"
+                with rc3:
+                    st.markdown(
+                        f"""
+                        <div class="metric-box" style="margin-top:0.35rem;">
+                            <div class="metric-label">Result R = (({ref_a} + {cnt_b} − 2) mod 12) + 1</div>
+                            <div class="metric-value">House {res_r}</div>
+                            <div class="metric-label" style="margin-top:0.15rem;">{rel_note}</div>
+                        </div>
+                        """,
+                        unsafe_allow_html=True,
+                    )
 
             with sub_beta:
                 st.markdown("#### 🧪 Beta · Visual KP House Activation Board")
@@ -1225,43 +1279,8 @@ else:
 - **Dasha Overlap (`🔥 Strong`):** Houses simultaneously signified by the active **Maha / Antar / Pratyantardasha** *and* the transiting planet's **Star Lord + Sub Lord** — prime timing windows for events.
                     """)
 
-                st.markdown("##### 🔄 Relative House & Bhavat Bhavam (`R = ((A + B - 2) mod 12) + 1`)")
-                def _rel_h(a: int, b: int) -> int:
-                    return ((a + b - 2) % 12) + 1
                 def _dist_h(ref_h: int, tgt_h: int) -> int:
                     return ((tgt_h - ref_h) % 12) + 1
-
-                rc1, rc2, rc3 = st.columns([1, 1, 1.8])
-                with rc1:
-                    ref_a = st.selectbox("Reference House (A)", list(range(1, 13)), index=6, key="rel_house_a")
-                with rc2:
-                    cnt_b = st.selectbox("Counted House (B)", list(range(1, 13)), index=9, key="rel_house_b")
-                res_r = _rel_h(ref_a, cnt_b)
-                if cnt_b == 12:
-                    rel_note = "12th from A — Negation / Loss / Exit of House A"
-                elif ref_a == cnt_b:
-                    rel_note = "Bhavat Bhavam — Amplifies / mirrors House A itself"
-                elif cnt_b == 1:
-                    rel_note = "Same as Reference House A"
-                elif cnt_b == 6:
-                    rel_note = "6th from A — Obstacles, strain, or service relative to A"
-                elif cnt_b == 8:
-                    rel_note = "8th from A — Sudden shift, transformation, or vulnerability"
-                elif cnt_b == 11:
-                    rel_note = "11th from A — Gains / fulfillment of House A"
-                else:
-                    rel_note = f"{cnt_b}th house counted inclusively from House {ref_a}"
-                with rc3:
-                    st.markdown(
-                        f"""
-                        <div class="metric-box" style="margin-top:0.35rem;">
-                            <div class="metric-label">Result R = (({ref_a} + {cnt_b} − 2) mod 12) + 1</div>
-                            <div class="metric-value">House {res_r}</div>
-                            <div class="metric-label" style="margin-top:0.15rem;">{rel_note}</div>
-                        </div>
-                        """,
-                        unsafe_allow_html=True,
-                    )
 
                 with st.expander("🧭 Transits Relative to Active Dasha Lords (Dasha Lord's House = 1)"):
                     m_obj = chart.get_planet(dt["maha"]) if dt["maha"] else None
