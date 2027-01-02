@@ -506,6 +506,20 @@ def _angular_separation(lon1: float, lon2: float) -> float:
     return min(diff, 360.0 - diff)
 
 
+def relative_house(ref_house: int, count_house: int) -> int:
+    """
+    Inclusive 12-house rotation formula (Bhavat Bhavam / turning the chart):
+      R = ((A + B - 2) mod 12) + 1
+    where A = reference house (1–12), B = counted house from A (1–12).
+    """
+    return ((ref_house + count_house - 2) % 12) + 1
+
+
+def house_distance(ref_house: int, target_house: int) -> int:
+    """Inverse of relative_house: which house number (1–12) target_house is when ref_house = 1."""
+    return ((target_house - ref_house) % 12) + 1
+
+
 def calculate_current_transits(
     chart: KPChart,
     target_dt_utc: Optional[datetime.datetime] = None,

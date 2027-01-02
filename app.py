@@ -1225,6 +1225,67 @@ else:
 - **Dasha Overlap (`🔥 Strong`):** Houses simultaneously signified by the active **Maha / Antar / Pratyantardasha** *and* the transiting planet's **Star Lord + Sub Lord** — prime timing windows for events.
                     """)
 
+                st.markdown("##### 🔄 Relative House & Bhavat Bhavam (`R = ((A + B - 2) mod 12) + 1`)")
+                def _rel_h(a: int, b: int) -> int:
+                    return ((a + b - 2) % 12) + 1
+                def _dist_h(ref_h: int, tgt_h: int) -> int:
+                    return ((tgt_h - ref_h) % 12) + 1
+
+                rc1, rc2, rc3 = st.columns([1, 1, 1.8])
+                with rc1:
+                    ref_a = st.selectbox("Reference House (A)", list(range(1, 13)), index=6, key="rel_house_a")
+                with rc2:
+                    cnt_b = st.selectbox("Counted House (B)", list(range(1, 13)), index=9, key="rel_house_b")
+                res_r = _rel_h(ref_a, cnt_b)
+                if cnt_b == 12:
+                    rel_note = "12th from A — Negation / Loss / Exit of House A"
+                elif ref_a == cnt_b:
+                    rel_note = "Bhavat Bhavam — Amplifies / mirrors House A itself"
+                elif cnt_b == 1:
+                    rel_note = "Same as Reference House A"
+                elif cnt_b == 6:
+                    rel_note = "6th from A — Obstacles, strain, or service relative to A"
+                elif cnt_b == 8:
+                    rel_note = "8th from A — Sudden shift, transformation, or vulnerability"
+                elif cnt_b == 11:
+                    rel_note = "11th from A — Gains / fulfillment of House A"
+                else:
+                    rel_note = f"{cnt_b}th house counted inclusively from House {ref_a}"
+                with rc3:
+                    st.markdown(
+                        f"""
+                        <div class="metric-box" style="margin-top:0.35rem;">
+                            <div class="metric-label">Result R = (({ref_a} + {cnt_b} − 2) mod 12) + 1</div>
+                            <div class="metric-value">House {res_r}</div>
+                            <div class="metric-label" style="margin-top:0.15rem;">{rel_note}</div>
+                        </div>
+                        """,
+                        unsafe_allow_html=True,
+                    )
+
+                with st.expander("🧭 Transits Relative to Active Dasha Lords (Dasha Lord's House = 1)"):
+                    m_obj = chart.get_planet(dt["maha"]) if dt["maha"] else None
+                    a_obj = chart.get_planet(dt["antar"]) if dt["antar"] else None
+                    p_obj = chart.get_planet(dt["prat"]) if dt["prat"] else None
+                    st.caption(
+                        f"Reference natal houses — "
+                        f"**Maha ({dt['maha'] or '—'}):** {f'House {m_obj.house}' if m_obj else '—'} · "
+                        f"**Antar ({dt['antar'] or '—'}):** {f'House {a_obj.house}' if a_obj else '—'} · "
+                        f"**Prat ({dt['prat'] or '—'}):** {f'House {p_obj.house}' if p_obj else '—'}"
+                    )
+                    shifted_rows = []
+                    for tp in transits["planets"]:
+                        r_tag = " ℞" if tp.is_retrograde else ""
+                        shifted_rows.append({
+                            "Transit Planet": f"{PLANET_SYMBOLS.get(tp.name,'')} {tp.name}{r_tag}",
+                            "Natal House": tp.house,
+                            f"From Maha ({dt['maha'] or '—'})": _dist_h(m_obj.house, tp.house) if m_obj else "—",
+                            f"From Antar ({dt['antar'] or '—'})": _dist_h(a_obj.house, tp.house) if a_obj else "—",
+                            f"From Prat ({dt['prat'] or '—'})": _dist_h(p_obj.house, tp.house) if p_obj else "—",
+                            "From Moon": transits["moon_houses"].get(tp.name, "—"),
+                        })
+                    st.dataframe(pd.DataFrame(shifted_rows), use_container_width=True, hide_index=True)
+
             with sub_matrix:
                 import importlib
                 import backend.western as _wmod
