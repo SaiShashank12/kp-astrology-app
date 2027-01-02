@@ -915,9 +915,10 @@ else:
                     )
 
             st.markdown("")
-            sub_tkundali, sub_hsummary, sub_beta, sub_tsignif, sub_tpos, sub_matrix = st.tabs([
+            sub_tkundali, sub_hsummary, sub_4level, sub_beta, sub_tsignif, sub_tpos, sub_matrix = st.tabs([
                 "💎 Transit Kundali",
                 "🏠 House Summary",
+                "🧬 4-Level Chain",
                 "🧪 Beta: House UI",
                 "👑 Dasha × Transit",
                 "🪐 Transit Positions",
@@ -1181,6 +1182,218 @@ else:
                 </html>
                 """
                 _hs_comp.html(_hs_html_doc, height=495, scrolling=False)
+
+            with sub_4level:
+                st.markdown("#### 🧬 4-Level KP Significator Chain (House-by-House)")
+                c4_src, c4_role = st.columns([1.35, 1.25])
+                with c4_src:
+                    chain_source = st.radio(
+                        "Source Chart:",
+                        [
+                            "Natal",
+                            f"Transit ({transits['timestamp_utc'][:10]})",
+                            f"Future ({future_date.strftime('%d/%m/%Y')})",
+                        ],
+                        horizontal=True,
+                        key="chain_4l_source",
+                    )
+                with c4_role:
+                    cusp_role = st.radio(
+                        "Level 1 (Cusp Planet):",
+                        ["Sub Lord", "Star Lord", "Sign Lord"],
+                        horizontal=True,
+                        key="chain_4l_role",
+                    )
+
+                if chain_source == "Natal":
+                    _c4_chart = chart
+                    _c4_ps = natal_ps
+                    _c4_src_label = f"Natal ({chart.name})"
+                elif chain_source.startswith("Transit"):
+                    _c4_chart = transit_chart
+                    _c4_ps = transit_ps
+                    _c4_src_label = f"Transit ({transits['timestamp_utc']})"
+                else:
+                    _c4_chart = future_chart
+                    _c4_ps = future_ps
+                    _c4_src_label = f"Future ({future_date.strftime('%d/%m/%Y')} 12:00 UTC)"
+
+                st.caption(
+                    f"**{_c4_src_label}** · For each natal house **①–⑫**: "
+                    f"**Level 1** = Cusp **{cusp_role}** (`P`) → "
+                    "**Level 2** = `P`'s **Star Lord** → "
+                    "**Level 3** = `P`'s **Sub Lord** → "
+                    "**Level 4** = Level 3's **Star Lord**.  \n"
+                    "Top line = KP-priority signified houses (**A → B → C → D**). "
+                    "Bottom line in parentheses = **`(R)`** rotated relative to that row's House (`R = ((H − House) mod 12) + 1`, omitted on ① where `R = H`). "
+                    "Hover any cell for its A/B/C/D grades."
+                )
+
+                _circled_nums = {
+                    1: "①", 2: "②", 3: "③", 4: "④", 5: "⑤", 6: "⑥",
+                    7: "⑦", 8: "⑧", 9: "⑨", 10: "⑩", 11: "⑪", 12: "⑫",
+                }
+                _short_pname = {
+                    "Sun": "Sun", "Moon": "Moon", "Mars": "Mars",
+                    "Mercury": "Merc", "Jupiter": "Jup", "Venus": "Ven",
+                    "Saturn": "Sat", "Rahu": "Rahu", "Ketu": "Ket",
+                }
+
+                def _get_cusp_role_planet(c_obj, role: str) -> str:
+                    if not c_obj:
+                        return ""
+                    if role == "Sign Lord":
+                        return c_obj.sign_lord
+                    if role == "Star Lord":
+                        return c_obj.star_lord
+                    return c_obj.sub_lord
+
+                def _cell_html_4l(pname: str, ref_house: int, lvl_cls: str) -> str:
+                    if not pname:
+                        return f'<td class="c4-cell {lvl_cls}"><div class="c4-p">—</div></td>'
+                    pdata = _c4_ps.get(pname, {})
+                    hg_list = pdata.get("houses_signified", [])
+                    ordered = sorted(hg_list, key=_kp_priority_key)
+                    raw_str = " ".join(str(hn) for hn, _ in ordered) if ordered else "—"
+                    rot_str = " ".join(str(_hs_rel(ref_house, hn)) for hn, _ in ordered) if ordered else ""
+                    grade_detail = ", ".join(f"{hn}({gr})" for hn, gr in ordered) if ordered else "none"
+                    occ_h = pdata.get("house_occupied", "—")
+                    p_obj = _c4_chart.get_planet(pname)
+                    sl_info = f" · Star: {p_obj.star_lord} · Sub: {p_obj.sub_lord}" if p_obj else ""
+                    tip = _hs_html.escape(f"{pname} (H{occ_h}{sl_info}) | A–D: {grade_detail}")
+                    disp = _hs_html.escape(_short_pname.get(pname, pname))
+                    rot_div = f'<div class="c4-rot">({_hs_html.escape(rot_str)})</div>' if (ref_house > 1 and rot_str) else ""
+                    return (
+                        f'<td class="c4-cell {lvl_cls}" title="{tip}">'
+                        f'<div class="c4-p">{disp}</div>'
+                        f'<div class="c4-raw">{_hs_html.escape(raw_str)}</div>'
+                        f'{rot_div}'
+                        f'</td>'
+                    )
+
+                _c4_trs = []
+                for h in range(1, 13):
+                    c_obj = chart.get_cusp(h)
+                    l1 = _get_cusp_role_planet(c_obj, cusp_role)
+                    l1_obj = _c4_chart.get_planet(l1) if l1 else None
+                    l2 = l1_obj.star_lord if l1_obj else ""
+                    l3 = l1_obj.sub_lord if l1_obj else ""
+                    l3_obj = _c4_chart.get_planet(l3) if l3 else None
+                    l4 = l3_obj.star_lord if l3_obj else ""
+                    h_badge = _circled_nums.get(h, str(h))
+                    h_sub = '<div class="c4-hsub">Asc</div>' if h == 1 else f'<div class="c4-hsub">H{h}</div>'
+                    _c4_trs.append(
+                        f'<tr onclick="this.classList.toggle(\'selected\')">'
+                        f'<td class="c4-hcell"><div class="c4-hnum">{h_badge}</div>{h_sub}</td>'
+                        f'{_cell_html_4l(l1, h, "lvl1")}'
+                        f'{_cell_html_4l(l2, h, "lvl2")}'
+                        f'{_cell_html_4l(l3, h, "lvl3")}'
+                        f'{_cell_html_4l(l4, h, "lvl4")}'
+                        f'</tr>'
+                    )
+
+                _c4_role_short = f"Cusp {cusp_role}"
+                _c4_html_doc = f"""<!DOCTYPE html>
+<html>
+<head>
+<style>
+    body {{
+        margin: 0; padding: 0; background: transparent;
+        font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+        color: #E8E0FF;
+    }}
+    .c4-bar {{
+        display: flex; justify-content: space-between; align-items: center;
+        margin-bottom: 6px; font-size: 12px; color: #9EA4C8;
+    }}
+    .c4-clear {{
+        background: #2D2D44; color: #C8B6FF; border: 1px solid #7C4DFF77;
+        border-radius: 6px; padding: 3px 10px; font-size: 11.5px; cursor: pointer;
+    }}
+    .c4-clear:hover {{ background: #3D3D5C; }}
+    .c4-wrap {{
+        overflow-x: auto; border: 1px solid #3A3A5A; border-radius: 10px;
+        background: #0E1117;
+    }}
+    table {{ border-collapse: collapse; width: 100%; table-layout: fixed; }}
+    thead th {{
+        background: #25253B; color: #D8CCFF; text-align: left;
+        padding: 10px 12px; border-bottom: 2px solid #4A4A70;
+        font-weight: 700; font-size: 13px;
+    }}
+    thead th.h-col {{ width: 68px; text-align: center; }}
+    .th-sub {{
+        display: block; font-size: 10.5px; font-weight: 500;
+        color: #9FA8DA; margin-top: 2px;
+    }}
+    thead th.th-l1 {{ border-top: 3px solid #7C4DFF; }}
+    thead th.th-l2 {{ border-top: 3px solid #26C6DA; }}
+    thead th.th-l3 {{ border-top: 3px solid #FFB300; }}
+    thead th.th-l4 {{ border-top: 3px solid #66BB6A; }}
+    tbody tr {{ cursor: pointer; transition: background 0.12s ease; }}
+    tbody tr:nth-child(even) {{ background: #121521; }}
+    tbody tr:hover {{
+        background: #27214A !important;
+        box-shadow: inset 3px 0 0 #9575CD;
+    }}
+    tbody tr.selected {{
+        background: #3B2F12 !important;
+        box-shadow: inset 4px 0 0 #FFB300;
+    }}
+    tbody tr.selected:hover {{ background: #4A3B17 !important; }}
+    tbody tr.selected .c4-raw {{ color: #FFF3C4; }}
+    tbody tr.selected .c4-rot {{ color: #FFD54F; }}
+    td.c4-hcell {{
+        text-align: center; padding: 8px 4px;
+        border-bottom: 1px solid #1F2335; border-right: 1px solid #2A2E47;
+        vertical-align: middle;
+    }}
+    .c4-hnum {{ font-size: 19px; color: #C8B6FF; line-height: 1.1; }}
+    .c4-hsub {{ font-size: 10px; color: #8A90B8; margin-top: 2px; }}
+    td.c4-cell {{
+        padding: 8px 12px; border-bottom: 1px solid #1F2335;
+        border-right: 1px solid #1A1E30; vertical-align: top;
+    }}
+    td.c4-cell:last-child {{ border-right: none; }}
+    .c4-p {{ font-size: 13.5px; font-weight: 700; margin-bottom: 3px; letter-spacing: 0.2px; }}
+    td.lvl1 .c4-p {{ color: #C8B6FF; }}
+    td.lvl2 .c4-p {{ color: #80DEEA; }}
+    td.lvl3 .c4-p {{ color: #FFD54F; }}
+    td.lvl4 .c4-p {{ color: #A5D6A7; }}
+    .c4-raw {{
+        font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+        font-size: 12.5px; color: #EEF1FF; font-weight: 600;
+        letter-spacing: 0.4px; line-height: 1.35;
+    }}
+    .c4-rot {{
+        font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+        font-size: 11.5px; color: #B8A9E8; margin-top: 2px;
+        letter-spacing: 0.35px; line-height: 1.3;
+    }}
+</style>
+</head>
+<body>
+    <div class="c4-bar">
+        <span>Hover any row to highlight · Hover a cell for <b>A–D grades</b> · <b>Click any row</b> to pin/compare</span>
+        <button class="c4-clear" onclick="document.querySelectorAll('tbody tr.selected').forEach(r => r.classList.remove('selected'))">Clear Highlights</button>
+    </div>
+    <div class="c4-wrap">
+        <table>
+            <thead>
+                <tr>
+                    <th class="h-col">House</th>
+                    <th class="th-l1">Level 1 →<span class="th-sub">{_hs_html.escape(_c4_role_short)} (P)</span></th>
+                    <th class="th-l2">Level 2 →<span class="th-sub">P's Star Lord</span></th>
+                    <th class="th-l3">Level 3 →<span class="th-sub">P's Sub Lord</span></th>
+                    <th class="th-l4">Level 4<span class="th-sub">Level 3's Star Lord</span></th>
+                </tr>
+            </thead>
+            <tbody>{''.join(_c4_trs)}</tbody>
+        </table>
+    </div>
+</body>
+</html>"""
+                _hs_comp.html(_c4_html_doc, height=865, scrolling=True)
 
             with sub_beta:
                 st.markdown("#### 🧪 Beta · Visual KP House Activation Board")
