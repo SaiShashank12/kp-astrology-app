@@ -1185,15 +1185,11 @@ else:
 
             with sub_4level:
                 st.markdown("#### 🧬 4-Level KP Significator Chain (House-by-House)")
-                c4_src, c4_role = st.columns([1.35, 1.25])
+                c4_src, c4_role, c4_fcol = st.columns([1.15, 1.15, 0.95])
                 with c4_src:
                     chain_source = st.radio(
                         "Source Chart:",
-                        [
-                            "Natal",
-                            f"Transit ({transits['timestamp_utc'][:10]})",
-                            f"Future ({future_date.strftime('%d/%m/%Y')})",
-                        ],
+                        ["Natal", "Transit", "Future"],
                         horizontal=True,
                         key="chain_4l_source",
                     )
@@ -1204,19 +1200,38 @@ else:
                         horizontal=True,
                         key="chain_4l_role",
                     )
+                with c4_fcol:
+                    if chain_source == "Future":
+                        c4_future_date = st.date_input(
+                            "🔮 Future Date (12:00 UTC):",
+                            value=future_date,
+                            format="DD/MM/YYYY",
+                            key="chain_4l_future_date",
+                        )
+                    else:
+                        c4_future_date = future_date
 
                 if chain_source == "Natal":
                     _c4_chart = chart
                     _c4_ps = natal_ps
                     _c4_src_label = f"Natal ({chart.name})"
-                elif chain_source.startswith("Transit"):
+                elif chain_source == "Transit":
                     _c4_chart = transit_chart
                     _c4_ps = transit_ps
                     _c4_src_label = f"Transit ({transits['timestamp_utc']})"
                 else:
-                    _c4_chart = future_chart
-                    _c4_ps = future_ps
-                    _c4_src_label = f"Future ({future_date.strftime('%d/%m/%Y')} 12:00 UTC)"
+                    if c4_future_date == future_date:
+                        _c4_chart = future_chart
+                        _c4_ps = future_ps
+                    else:
+                        _c4_fdt = datetime.datetime(
+                            c4_future_date.year, c4_future_date.month, c4_future_date.day,
+                            12, 0, tzinfo=datetime.timezone.utc,
+                        )
+                        _c4_ft = calculate_current_transits(chart, target_dt_utc=_c4_fdt)
+                        _c4_chart = build_transit_in_natal_chart(chart, _c4_ft)
+                        _c4_ps = calculate_kp_significators(_c4_chart)["planet_significators"]
+                    _c4_src_label = f"Future ({c4_future_date.strftime('%d/%m/%Y')} 12:00 UTC)"
 
                 st.caption(
                     f"**{_c4_src_label}** · For each natal house **①–⑫**: "
