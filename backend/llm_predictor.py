@@ -204,6 +204,7 @@ def build_kp_chart_prompt(
     chart: KPChart,
     prediction_type: str = "full",
     chain_of_thought: bool = False,
+    include_task: bool = True,
 ) -> str:
     """
     Build a comprehensive KP astrology context prompt for Gemini.
@@ -420,76 +421,83 @@ Antardasha (Sub-Periods — current & upcoming):
         + ("\n\nTight Transit → Natal House Cusp Aspects (≤ 3.0°):\n" + "\n".join(t_cusp_lines) if t_cusp_lines else "")
     )
 
-    # ── Prediction instructions ──
+    # ── Prediction instructions (balanced: strengths AND risks/denials) ──
     prediction_instructions = {
         "full": """
-Please provide a COMPREHENSIVE KP Astrology reading covering ALL of the following:
+Please provide a BALANCED, DIAGNOSTIC KP Astrology reading covering ALL of the following.
+For every life area, explicitly evaluate BOTH supporting houses AND negating/12th-from-cusp houses (6, 8, 12),
+and assign a blunt KP verdict: **Promised**, **Mixed / Conditional**, **Delayed / Friction-Heavy**, or **Denied / Strongly Obstructed**.
 
-1. 🌟 PERSONALITY & LIFE THEME
-   - Core personality traits from Lagna, Lagna lord, and Moon sign
-   - Strengths and challenges indicated by planetary positions
-   - Life's primary purpose/dharma
+1. 👤 PERSONALITY & BLIND SPOTS
+   - Core traits, drives, and strengths from Lagna, Lagna lord, Moon sign/nakshatra, and Sun
+   - Shadow traits, blind spots, emotional vulnerabilities, and recurring self-sabotage patterns
+   - Areas where the chart creates inner friction or unrealistic expectations
 
-2. 💼 CAREER & FINANCES
-   - Career aptitude from 10th house cusp sub lord and planets in/aspecting 10th
-   - Financial prospects from 2nd and 11th house analysis
-   - Most favorable career fields
+2. 💼 CAREER, AUTHORITY & FINANCES
+   - 10th cusp Sub-Lord verdict: compare supporting (2, 6, 10, 11) vs negating/loss (5, 8, 9, 12) houses
+   - Career blockers, instability, politics, stagnation, or job-loss indicators
+   - Financial prospects (2, 6, 11) vs debt, leaks, bad investments, or sudden losses (5, 8, 12)
+   - Realistic career paths vs fields to avoid
 
 3. 💑 RELATIONSHIPS & MARRIAGE
-   - Relationship style from 7th house cusp sub lord
-   - Venus placement and its implications
-   - Marriage timing indicators from dasha sequence
+   - 7th cusp Sub-Lord verdict: compare supporting (2, 7, 11; romance: 5) vs denial/separation/conflict (1, 6, 10, 12) houses
+   - Venus condition, emotional patterns, trust/boundary issues, and likely friction points
+   - Honest assessment of delay, mismatch risk, or separation indicators alongside commitment windows
 
 4. 🏥 HEALTH & VITALITY
-   - Constitution from Lagna lord
-   - Health vulnerabilities from 6th and 8th house sub lords
-   - Areas requiring attention
+   - Constitution from Lagna lord vs vulnerabilities from 1, 6, 8, 12 cusp Sub-Lords and afflicted planets
+   - Acute vs chronic stress triggers, energy drains, and accident/burnout caution indicators
+   - Practical lifestyle precautions (non-medical framing)
 
 5. 🌀 CURRENT DASHA & TRANSIT SIGNIFICATORS (most important!)
-   - Detailed interpretation of the active Mahadasha / Antardasha / Pratyantardasha triad
+   - Honest evaluation of the active Mahadasha / Antardasha / Pratyantardasha triad (what it helps AND what it harms/blocks)
    - Cross-check **KP Transit Significators** (each transiting planet's Sign, Star, and Sub Lords mapped to natal houses)
-   - Analyze the **Transit-in-Natal-Cusps Kundali 4-fold significators (A, B, C, D)** — specifically slow transits (Jupiter, Saturn, Rahu, Ketu)
-   - Highlight houses where **Dasha × Transit** hit Core (2+ lords) or Peak (3/3 lords) agreement right now
+   - Analyze the **Transit-in-Natal-Cusps Kundali 4-fold significators (A, B, C, D)** — especially Jupiter, Saturn, Rahu, Ketu
+   - Separate **supportive activations** from **malefic/challenging activations** (Square/Opposition/Quincunx/Semi-Square/Sesquiquadrate & dusthana houses 6, 8, 12)
+   - Highlight houses hitting **Dasha × Transit** Core (2+ lords) or Peak (3/3 lords) agreement right now — state plainly whether those overlaps bring progress, pressure, or loss
 
 6. 🔮 NEAR-FUTURE OUTLOOK (next 1–2 years)
-   - Key opportunities coming up based on upcoming antardashas
-   - Important transits, transit significators, and transit-to-cusp aspects
-   - Auspicious periods for major decisions
+   - Specific opportunity windows AND specific caution/delay/setback windows based on upcoming antardashas and transits
+   - Periods favoring decisive action vs periods requiring restraint, risk-management, or patience
 
-7. 🎯 SPECIFIC KP INSIGHTS
-   - Any special yogas or combinations in this chart
-   - The most powerful natal and transiting significators for this native
-   - Overall life prediction summary
+7. 🎯 SPECIFIC KP SYNTHESIS
+   - Strongest supportive placements AND heaviest limiting/obstructing placements in the chart
+   - Clear bottom-line summary (no sugar-coating): top 3 strengths, top 3 risks/vulnerabilities, and concrete priorities
 """,
         "personality": """
-Focus ONLY on the person's PERSONALITY, CHARACTER, and LIFE THEME.
+Focus ONLY on PERSONALITY, CHARACTER, and PSYCHOLOGICAL PATTERNS.
 Analyze Lagna, Lagna lord, Moon sign/nakshatra, Sun position, and 1st house sub lord.
-Give specific character traits, natural talents, and life purpose.
+Give an honest, balanced portrait: natural talents and strengths ALONGSIDE weaknesses, blind spots,
+stress triggers, rigidities, and recurring mistakes. Avoid flattery and generic traits.
 """,
         "career": """
 Focus ONLY on CAREER and FINANCES.
-Deep dive into: 10th house cusp sub lord, 2nd house, 6th house, 11th house, planets in 10th,
-the active dasha triad's career significations, AND current **Transit Significators** /
-**Transit-in-Natal-Cusps Kundali (A/B/C/D)** activating H2, H6, H10, H11 right now.
-Give specific career field recommendations, current timing triggers, and financial outlook.
+Deep dive into: 10th house cusp sub lord, 2nd, 6th, 11th houses vs negating/loss houses (5, 8, 9, 12),
+the active dasha triad, AND current **Transit Significators** / **Transit-in-Natal-Cusps Kundali (A/B/C/D)**.
+State a clear KP verdict (**Promised / Mixed / Delayed / Denied**) for growth, promotion, stability, and income.
+Cover BOTH strong career paths/timing windows AND career risks, delays, instability, debt/expense leaks, and periods to avoid big leaps.
 """,
         "love": """
 Focus ONLY on LOVE, RELATIONSHIPS, and MARRIAGE.
-Analyze: 7th house cusp sub lord, Venus, 2nd/5th/11th houses, active dasha implications, AND
-current **Transit Significators** / **Transit-in-Natal-Cusps Kundali (A/B/C/D)** activating H2, H5, H7, H11 right now.
-Provide insights on relationship patterns, ideal partner qualities, and marriage/relationship timing.
+Analyze: 7th house cusp sub lord, Venus, 2nd/5th/11th houses vs negating/separation/conflict houses (1, 6, 10, 12),
+active dasha triad, AND current **Transit Significators** / **Transit-in-Natal-Cusps Kundali (A/B/C/D)**.
+State a clear KP verdict (**Promised / Mixed / Delayed / Denied**) for relationship stability and marriage.
+Cover BOTH supportive relationship traits/timing AND friction patterns, delays, emotional blocks, compatibility risks, or detachment indicators.
 """,
         "health": """
 Focus ONLY on HEALTH and VITALITY.
-Analyze: Lagna lord strength, 6th house, 8th house, 12th house, Moon condition, Saturn position, AND
-current **Transit Significators** / **Transit-in-Natal-Cusps Kundali (A/B/C/D)** activating H1, H6, H8, H12 right now.
-Give specific health areas to watch, current transit stress periods, and protective measures.
+Analyze: Lagna lord strength, 1st, 6th, 8th, 12th house sub lords, Moon condition, Saturn/Mars/Rahu afflictions,
+AND current **Transit Significators** / **Transit-in-Natal-Cusps Kundali (A/B/C/D)** activating H1, H6, H8, H12 right now.
+Explicitly distinguish resilient areas from genuine vulnerabilities, chronic/stress risks, and challenging transit windows.
+Keep guidance practical and clearly non-diagnostic (suggest consulting medical professionals for real symptoms).
 """,
         "dasha": """
 Focus ONLY on the CURRENT DASHA PERIOD × TRANSIT SIGNIFICATORS and what it means for this person RIGHT NOW.
 Explicitly cite the active Mahadasha / Antardasha / Pratyantardasha triad, the Transit-in-Natal-Cusps Kundali
 4-fold significators (A, B, C, D), and every transiting planet whose Star Lord & Sub Lord converge with the
-Core (2+) or Peak (3/3) Dasha houses. Give a specific, grounded timing breakdown.
+Core (2+) or Peak (3/3) Dasha houses.
+Be blunt about BOTH what opens up AND what gets blocked, delayed, drained, or pressured in this period —
+separate productive triggers from stressful/loss-bearing ones.
 """,
     }
 
@@ -499,40 +507,38 @@ Core (2+) or Peak (3/3) Dasha houses. Give a specific, grounded timing breakdown
     if chain_of_thought:
         cot_prompt_block = f"""
 ═══════════════════════════════════════════════════════════════
-🧠 CHAIN OF THOUGHT — STEP-BY-STEP REASONING PROTOCOL
+🧠 CHAIN OF THOUGHT — STEP-BY-STEP KP DIAGNOSTIC PROTOCOL
 ═══════════════════════════════════════════════════════════════
-Before writing the final prediction, YOU MUST EXPLICITLY WORK THROUGH
-the following 5 diagnostic steps of Krishnamurti Paddhati (KP) astrology.
-Format each step with a clear heading (e.g. "### 🧠 Step 1: House Identification")
-so the native can see the exact astrological logic before your final conclusions:
+Before writing the final assessment, YOU MUST EXPLICITLY WORK THROUGH
+these 5 diagnostic steps of Krishnamurti Paddhati (KP) astrology.
+Format each step with a clear heading (e.g. "### 🧠 Step 1: House Identification").
 
-### 🧠 Step 1: House Identification & Significations
-- Identify which houses govern this topic ({prediction_type}) under KP rules.
-- State why each house is crucial for this analysis.
+### 🧠 Step 1: House Identification (Supporting vs Negating)
+- List BOTH the **supporting houses** AND the **negating houses** (12th from primary cusp and dusthanas 6, 8, 12) for `{prediction_type}`.
+- State why each house supports, delays, or denies the matter.
 
 ### 🧠 Step 2: Cusp Sub-Lord Analysis (The KP Decision Maker)
-- For the primary house cusps, state their Sub-Lords.
-- Detail which houses each Sub-Lord occupies and rules.
-- Note the Sub-Lord's Star Lord and whether it favors or obstructs the matter.
+- For each primary house cusp, state its Sub-Lord and that Sub-Lord's Star Lord and Sub-Lord.
+- Explicitly count which **supporting** vs **negating** houses the Sub-Lord signifies (A/B/C/D).
+- Give a blunt **Promise Verdict**: `Promised`, `Mixed / Conditional`, `Delayed`, or `Denied`.
 
-### 🧠 Step 3: Planetary Occupants & Aspects
-- Which planets occupy the relevant houses?
-- Analyze their functional nature, nakshatras, and any key aspects affecting the cusps.
+### 🧠 Step 3: Planetary Occupants, Afflictions & Aspects
+- Analyze occupants, retrograde status, functional malefic/benefic roles, and **both harmonious and harsh aspects** (Square, Opposition, Quincunx, Semi-Square, Sesquiquadrate) hitting the relevant cusps or lords.
 
 ### 🧠 Step 4: Vimshottari Dasha & Transit Significator Activation
 - Examine the running Mahadasha ({maha.planet if maha else 'N/A'}), Antardasha ({antar.planet.split(' / ')[1] if antar else 'N/A'}), and Pratyantardasha ({prat.planet.split(' / ')[2] if prat else 'N/A'}).
-- Cross-check **KP Transit Significators**: which transiting planets (especially Jupiter, Saturn, Rahu, Ketu, and fast triggers) have **Star Lords (delivery)** and **Sub Lords (confirmation)** signifying the same houses as the Dasha Core (2+ lords) or Peak (3/3 lords)?
-- Check the **Transit-in-Natal-Cusps Kundali 4-fold significators (A, B, C, D)** to verify which natal houses are actively triggered right now.
-- Identify upcoming antardashas and slow-transit shifts that trigger significant changes.
+- Cross-check **KP Transit Significators**: which transiting planets (especially Jupiter, Saturn, Rahu, Ketu, and fast triggers) have **Star Lords (delivery)** and **Sub Lords (confirmation)** signifying the Dasha Core (2+ lords) or Peak (3/3 lords)?
+- Check the **Transit-in-Natal-Cusps Kundali 4-fold significators (A, B, C, D)** — explicitly flag whether active triggers activate **positive houses** or **negating/loss houses (6, 8, 12, 12th-from-cusp)**.
+- Identify upcoming antardashas and slow-transit shifts that relieve pressure OR introduce setbacks.
 
-### 🧠 Step 5: KP Synthesis & Confidence
-- Synthesize Steps 1–4 into a definitive analytical deduction.
-- Resolve any conflicting planetary indicators and state your astrological confidence.
+### 🧠 Step 5: Honest KP Synthesis & Confidence
+- Resolve conflicting signals without sugar-coating.
+- State the net verdict (**Favorable / Mixed / Challenging / Denied**), top risks/caveats, and confidence level (High / Medium / Low).
 
 ═══════════════════════════════════════════════════════════════
-✨ FINAL ASTROLOGICAL PREDICTION
+📋 FINAL KP ASSESSMENT
 ═══════════════════════════════════════════════════════════════
-Now deliver the complete, beautifully formatted prediction based on your reasoning above:
+Now deliver the complete, candid, well-structured reading based strictly on your reasoning above:
 
 {instruction}
 """
@@ -544,12 +550,29 @@ YOUR TASK:
 {instruction}
 """
 
-    full_prompt = f"""You are an expert KP (Krishnamurti Paddhati) Astrologer with 30+ years of experience.
-You have deep knowledge of Vedic stellar astrology, Vimsottari Dasha system, and the KP sub-lord technique.
+    task_section = cot_prompt_block if include_task else ""
 
-You are given a complete KP birth chart. Analyze it deeply and provide detailed, specific predictions.
-Write in an engaging, confident, mystical yet grounded tone. Be specific — use actual planet names,
-house numbers, nakshatra names from the chart. Do NOT be generic.
+    rules_block = """Important rules — STRICT KP OBJECTIVITY:
+- DO NOT sugar-coat, flatter, or default to positivity. Never invent silver linings to soften difficult indications.
+- Weight **negative / negating factors** (12th-from-cusp, houses 6/8/12, weak/afflicted lords, harsh aspects like Square/Opposition/Quincunx) with the **EXACT same honesty and detail** as positive factors.
+- Apply standard KP Promise / Negation house pairs:
+  • Career (10th): Support `2, 6, 10, 11` | Negation/Loss/Exit `5, 8, 9, 12`
+  • Wealth (2nd, 11th): Support `2, 6, 11` | Drain/Debt/Loss `5, 6 (debt), 8, 12`
+  • Marriage (7th): Support `2, 7, 11` (romance `5`) | Delay/Conflict/Denial `1, 6, 10, 12`
+  • Health (1st, 6th): Support `1, 5, 11` | Illness/Stress/Hospital `1, 6, 8, 12`
+  • Property (4th): Support `4, 11, 12` | Obstruction/Loss `3, 6, 8`
+  • Foreign Travel (12th): Support `3, 9, 12` | Rooted/Delayed `2, 4, 11`
+- State verdicts plainly (**Promised / Mixed / Delayed / Denied**) whenever the cusp Sub-Lord justifies it.
+- Do NOT write generic feel-good horoscopes or "inspiring" endings — conclude with a crisp, realistic bottom-line summary listing top strengths, top risks/vulnerabilities, and practical steps.
+- Apply the full KP timing rule: **Natal promises → Dasha (Maha/Antar/Prat) proposes → Transit Star Lord delivers → Transit Sub Lord confirms**.
+- Always cross-reference the **Transit-in-Natal-Cusps Kundali 4-fold significators (A/B/C/D)** and the **Dasha × Transit Core/Peak overlap** for present-day timing.
+- Provide a thorough, detailed analysis — reference exact planets, houses, nakshatras, star lords, sub lords, and orbs from the chart data above. Do not fabricate placements or aspects not present in the data.
+- Use clear KP terminology throughout (sub lord, star lord, significator, transit significator, cusp, dasha, antardasha, pratyantardasha, gochar).
+- Tone: calm, analytical, candid, direct, and grounded — like an experienced classical KP astrologer giving an honest paid consultation.
+- Use clean headings, bullet points, and restrained emojis for readability."""
+
+    full_prompt = f"""You are a rigorous, candid KP (Krishnamurti Paddhati) Astrologer with 30+ years of clinical chart-reading experience.
+You prioritize **accuracy and honesty over comfort**. You tell the native the truth of the chart — both genuine opportunities AND genuine delays, denials, friction points, losses, and blind spots — strictly grounded in the exact KP chart data below.
 
 ─────────────────────────────────────────────────────────────
 KP BIRTH CHART DATA
@@ -567,19 +590,9 @@ KP BIRTH CHART DATA
 {cusp_aspect_section}
 
 {transits_section}
-{cot_prompt_block}
+{task_section}
 
-Important rules:
-- Provide an EXHAUSTIVE, deeply detailed, and comprehensive reading — DO NOT summarize, condense, or truncate your response.
-- There are NO character, word, or token limits; thoroughly elaborate on every single astrological factor, planetary placement, nakshatra, sub-lord, and dasha implication.
-- Reference specific planets, houses, nakshatras, and sub lords from the chart above
-- Apply the full KP timing rule: **Natal promises → Dasha (Maha/Antar/Prat) proposes → Transit Star Lord delivers → Transit Sub Lord confirms**
-- Always cross-reference the **Transit-in-Natal-Cusps Kundali 4-fold significators (A/B/C/D)** and the **Dasha × Transit Core/Peak overlap** for present-day timing
-- Use KP terminology throughout (sub lord, star lord, significator, transit significator, cusp, dasha, antardasha, pratyantardasha, gochar)
-- Be confident and specific — this is a stakeholder demo of KP AI capabilities
-- Use emojis for readability
-- Format with clear headings and bullet points
-- End with an inspiring overall summary
+{rules_block}
 """
     return full_prompt
 
@@ -605,7 +618,7 @@ def stream_prediction(
     prompt = build_kp_chart_prompt(chart, prediction_type, chain_of_thought=chain_of_thought)
     yield from _stream_with_retry(
         client, selected_model, prompt,
-        _base_config(temperature=0.85),
+        _base_config(temperature=0.45),
     )
 
 
@@ -627,7 +640,7 @@ def get_prediction(
     chunks = []
     for chunk in _stream_with_retry(
         client, selected_model, prompt,
-        _base_config(temperature=0.85),
+        _base_config(temperature=0.45),
     ):
         if not chunk.startswith("\x00"):
             chunks.append(chunk)
@@ -648,27 +661,27 @@ def get_question_answer(
     """
     selected_model = model or DEFAULT_MODEL
     client = _get_client(api_key)
-    base_prompt = build_kp_chart_prompt(chart, "full", chain_of_thought=False)
+    base_prompt = build_kp_chart_prompt(chart, "full", chain_of_thought=False, include_task=False)
 
     if chain_of_thought:
         cot_qa_instructions = """
-Before providing your final answer, you MUST explicitly provide your step-by-step astrological reasoning:
+Before providing your final answer, you MUST explicitly provide your step-by-step KP diagnostic reasoning:
 
-### 🧠 Step 1: House & Planet Mapping
-Identify which houses and planets govern the theme of this question.
+### 🧠 Step 1: Supporting vs Negating Houses
+Identify BOTH the supporting houses AND the negating/12th-from-cusp houses (6, 8, 12) for this question.
 
 ### 🧠 Step 2: Cusp Sub-Lord Promise
-Analyze what the relevant Cusp Sub-Lord(s) promise for this specific outcome.
+Evaluate what the relevant Cusp Sub-Lord(s) and their Star Lords signify — explicitly state whether the outcome is **Promised**, **Mixed / Conditional**, **Delayed**, or **Denied**.
 
 ### 🧠 Step 3: Dasha & Transit Significator Activation
-Check how the running Mahadasha / Antardasha / Pratyantardasha triad AND the current **Transit Significators** (Transit Sign/Star/Sub Lords + **Transit-in-Natal-Cusps Kundali A/B/C/D** + Dasha Core/Peak overlap) activate or deny this query right now.
+Check how the running Mahadasha / Antardasha / Pratyantardasha triad AND the current **Transit Significators** (Transit Sign/Star/Sub Lords + **Transit-in-Natal-Cusps Kundali A/B/C/D** + Dasha Core/Peak overlap) support, delay, or deny this query right now.
 
-### 🧠 Step 4: Synthesis & Timeline
-Combine the factors into a clear astrological deduction.
+### 🧠 Step 4: Honest Synthesis & Timeline
+Weigh positive vs negative factors objectively without sugar-coating.
 
 ═══════════════════════════════════════════════════════════════
-✨ DEFINITIVE ANSWER & TIMING:
-Deliver your final, direct, insightful answer to the native:
+📋 DIRECT ANSWER & TIMING:
+Deliver your candid, direct answer to the native:
 """
     else:
         cot_qa_instructions = ""
@@ -679,18 +692,15 @@ Deliver your final, direct, insightful answer to the native:
 SPECIFIC QUESTION FROM THE NATIVE:
 "{user_question}"
 
-Answer this question thoroughly, exhaustively, and completely using the KP chart data above.
+Answer this question thoroughly, candidly, and directly using ONLY the KP chart data above.
 {cot_qa_instructions}
-- Provide an unconstrained, deeply comprehensive answer — there are NO character or token limits
-- Reference the specific planets, houses, nakshatras, star lords, and sub lords relevant to the question
+- Do NOT sugar-coat, flatter, or dodge a "no", "delayed", or "difficult" verdict if the Sub-Lord and negating houses point to one
+- Reference the exact planets, houses, nakshatras, star lords, and sub lords relevant to the question
 - Analyse the active Mahadasha / Antardasha / Pratyantardasha triad alongside **KP Transit Significators** (Transit Star Lord delivery, Sub Lord confirmation, and Transit-in-Natal-Cusps Kundali A/B/C/D significators)
-- Give timing indicators where applicable (Dasha × Transit Core/Peak overlap, tight transit-to-cusp aspects, upcoming antardashas)
-- Be confident, specific, and insightful — not generic
-- Use clear headings and bullet points
-- Use emojis for readability
-- Do NOT cut the answer short — give a completely thorough, satisfying response
+- Give realistic timing indicators — include BOTH favorable windows AND caution/delay/obstruction periods
+- Format with clear headings and bullet points; keep tone calm, analytical, and honest
 """
     yield from _stream_with_retry(
         client, selected_model, qa_prompt,
-        _base_config(temperature=0.82),
+        _base_config(temperature=0.40),
     )
